@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <title>Facture {{ invoice.invoice_number }}</title>
+  <style>
+    @page { size: A4; margin: 16mm; }
+    body { font-family: "DejaVu Sans", Arial, sans-serif; color: #0f172a; font-size: 10pt; line-height: 1.45; }
+    .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #1d4ed8; padding-bottom: 12px; margin-bottom: 18px; }
+    .title { font-size: 18pt; font-weight: 700; color: #0f172a; margin: 0; }
+    .subtitle { font-size: 8.5pt; color: #475569; margin-top: 4px; }
+    .badge { display: inline-block; background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; border-radius: 4px; padding: 3px 8px; font-size: 8pt; font-weight: 700; }
+    .grid-2 { display: flex; gap: 18px; margin-bottom: 18px; }
+    .box { flex: 1; border: 1px solid #e2e8f0; border-radius: 6px; padding: 10px 12px; background: #f8fafc; }
+    .box h2 { font-size: 8.5pt; text-transform: uppercase; letter-spacing: 0.04em; color: #475569; margin: 0 0 6px 0; }
+    .box p { margin: 2px 0; font-size: 9pt; }
+    .meta { border: 1px solid #e2e8f0; border-radius: 6px; padding: 10px 12px; margin-bottom: 18px; background: #ffffff; }
+    .meta-row { display: flex; justify-content: space-between; font-size: 9pt; margin: 2px 0; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
+    th { background: #f1f5f9; color: #334155; font-size: 8.5pt; text-align: left; padding: 7px 8px; border-bottom: 1px solid #cbd5e1; }
+    td { padding: 7px 8px; border-bottom: 1px solid #e2e8f0; font-size: 9pt; }
+    .num { text-align: right; white-space: nowrap; }
+    .totals { width: 46%; margin-left: auto; border: 1px solid #cbd5e1; border-radius: 6px; padding: 10px 12px; background: #f8fafc; }
+    .totals-row { display: flex; justify-content: space-between; font-size: 9.5pt; margin: 3px 0; }
+    .totals-row.grand { font-size: 11pt; font-weight: 700; color: #1e3a8a; border-top: 1px solid #cbd5e1; padding-top: 6px; margin-top: 6px; }
+    .mentions { margin-top: 18px; border-top: 1px solid #e2e8f0; padding-top: 10px; font-size: 8.5pt; color: #334155; }
+    .mentions p { margin: 3px 0; }
+    .footer { margin-top: 22px; font-size: 7.5pt; color: #64748b; text-align: center; border-top: 1px solid #e2e8f0; padding-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <h1 class="title">FACTURE N° {{ invoice.invoice_number }}</h1>
+      <div class="subtitle">Spécimen Factur-X 1.10 · Profil EN 16931</div>
+    </div>
+    <span class="badge">FACTUR-X EN 16931</span>
+  </div>
+
+  <div class="grid-2">
+    <div class="box">
+      <h2>Émetteur (Vendeur)</h2>
+      <p><strong>{{ invoice.seller.name }}</strong></p>
+      <p>{{ invoice.seller.address.line1 }}</p>
+      <p>{{ invoice.seller.address.postal_code }} {{ invoice.seller.address.city }} ({{ invoice.seller.address.country_code }})</p>
+      <p>SIREN : {{ invoice.seller.siren }}{% if invoice.seller.siret %} · SIRET : {{ invoice.seller.siret }}{% endif %}</p>
+      <p>TVA intracommunautaire : {{ invoice.seller.tva_intra }}</p>
+    </div>
+
+    <div class="box">
+      <h2>Destinataire (Acheteur)</h2>
+      <p><strong>{{ invoice.buyer.name }}</strong></p>
+      <p>{{ invoice.buyer.billing_address.line1 }}</p>
+      <p>{{ invoice.buyer.billing_address.postal_code }} {{ invoice.buyer.billing_address.city }} ({{ invoice.buyer.billing_address.country_code }})</p>
+      <p>SIREN : {{ invoice.buyer.siren }}</p>
+      {% if invoice.buyer.delivery_address %}
+      <p style="margin-top: 6px;"><strong>Adresse de livraison :</strong> {{ invoice.buyer.delivery_address.line1 }}, {{ invoice.buyer.delivery_address.postal_code }} {{ invoice.buyer.delivery_address.city }}</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="meta">
+    <div class="meta-row"><span><strong>Date d'émission :</strong> {{ issue_date_fr }}</span><span><strong>Date d'échéance :</strong> {{ due_date_fr }}</span></div>
+    <div class="meta-row"><span><strong>Nature de l'opération :</strong> {{ operation_nature_fr }}</span><span><strong>Devise :</strong> {{ invoice.currency }}</span></div>
+    {% if invoice.tva_sur_debits %}
+    <div class="meta-row"><span><strong>Régime TVA :</strong> Option pour le paiement de la TVA d'après les débits</span><span></span></div>
+    {% endif %}
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Désignation</th>
+        <th class="num">Qté</th>
+        <th>Unité</th>
+        <th class="num">PU HT</th>
+        <th class="num">TVA</th>
+        <th class="num">Total HT</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for line in computed_lines %}
+      <tr>
+        <td>{{ line.description }}</td>
+        <td class="num">{{ line.quantity }}</td>
+        <td>{{ line.unit_label }}</td>
+        <td class="num">{{ line.unit_price_ht }} €</td>
+        <td class="num">{{ line.vat_rate }} %</td>
+        <td class="num">{{ line.line_total_ht }} €</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="totals">
+    <div class="totals-row"><span>Total HT</span><span>{{ total_ht }} €</span></div>
+    {% for tax in vat_breakdown %}
+    <div class="totals-row"><span>TVA {{ tax.rate }} % (base {{ tax.basis }} €)</span><span>{{ tax.amount }} €</span></div>
+    {% endfor %}
+    <div class="totals-row"><span>Total TVA</span><span>{{ total_tva }} €</span></div>
+    <div class="totals-row grand"><span>Net à payer TTC</span><span>{{ total_ttc }} €</span></div>
+  </div>
+
+  <div class="mentions">
+    <p><strong>Conditions de paiement :</strong> {{ invoice.payment_terms }}</p>
+    <p>{{ invoice.late_penalty_mention }}</p>
+    <p>{{ invoice.recovery_40_eur_mention }}</p>
+  </div>
+
+  <div class="footer">
+    Spécimen généré par CapFacture (Solution Compatible de pré-contrôle — hors transmission PA / DGFiP).
+  </div>
+</body>
+</html>

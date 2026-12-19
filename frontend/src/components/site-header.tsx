@@ -14,6 +14,11 @@ const NAV_ITEMS = [
     match: (p: string) => p.startsWith("/audit-facture"),
   },
   {
+    href: "/factur-x",
+    label: "Factur-X",
+    match: (p: string) => p.startsWith("/factur-x"),
+  },
+  {
     href: "/cabinet",
     label: "Espace Cabinet",
     match: (p: string) => p.startsWith("/cabinet") || p.startsWith("/connexion"),

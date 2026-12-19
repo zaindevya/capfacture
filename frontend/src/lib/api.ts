@@ -498,3 +498,121 @@ export async function downloadPdfAuditReport(jobId: string): Promise<void> {
   link.remove();
   URL.revokeObjectURL(url);
 }
+
+export type FacturXStageStatus = "PASSED" | "FAILED" | "SKIPPED";
+
+export interface FacturXStageResult {
+  status: FacturXStageStatus;
+  label_fr: string;
+  detail_fr: string;
+}
+
+export interface FacturXValidationIssue {
+  rule_id: string;
+  stage: "container" | "xsd" | "schematron";
+  severity: "ERROR" | "WARNING";
+  message_fr: string;
+  remediation_fr: string;
+}
+
+export interface FacturXValidationResponse {
+  valid: boolean;
+  profile_detected: string | null;
+  stages: {
+    container: FacturXStageResult;
+    xsd: FacturXStageResult;
+    schematron: FacturXStageResult;
+  };
+  errors: FacturXValidationIssue[];
+  warnings: FacturXValidationIssue[];
+}
+
+export interface FacturXPostalAddress {
+  line1: string;
+  postal_code: string;
+  city: string;
+  country_code: string;
+}
+
+export interface FacturXLineItem {
+  description: string;
+  quantity: number;
+  unit_code: "C62" | "HUR" | "DAY";
+  unit_price_ht: number;
+  vat_rate: 0 | 5.5 | 10 | 20;
+}
+
+export interface FacturXInvoiceRequest {
+  invoice_number: string;
+  issue_date: string;
+  due_date: string;
+  currency: "EUR";
+  operation_nature: "livraison_biens" | "prestation_services" | "operations_mixtes";
+  tva_sur_debits: boolean;
+  payment_terms: string;
+  late_penalty_mention: string;
+  recovery_40_eur_mention: string;
+  seller: {
+    name: string;
+    siren: string;
+    siret?: string | null;
+    tva_intra?: string | null;
+    address: FacturXPostalAddress;
+  };
+  buyer: {
+    name: string;
+    siren: string;
+    billing_address: FacturXPostalAddress;
+    delivery_address?: FacturXPostalAddress | null;
+  };
+  lines: FacturXLineItem[];
+}
+
+export async function validateFacturXFile(
+  file: File
+): Promise<FacturXValidationResponse> {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const res = await fetch(`${getApiBaseUrl()}/api/v1/facturx/validate`, {
+    method: "POST",
+    body: formData,
+    credentials: "include",
+  });
+
+  if (!res.ok) {
+    const msg = await parseErrorDetail(
+      res,
+      "Impossible de valider ce fichier. Vérifiez le format (.pdf ou .xml) et la taille (10 Mo max)."
+    );
+    throw new ApiError(res.status, msg);
+  }
+
+  return (await res.json()) as FacturXValidationResponse;
+}
+
+export async function generateFacturXSpecimen(
+  payload: FacturXInvoiceRequest
+): Promise<{ blob: Blob; filename: string }> {
+  const res = await fetch(`${getApiBaseUrl()}/api/v1/facturx/generate`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+    credentials: "include",
+  });
+
+  if (!res.ok) {
+    const msg = await parseErrorDetail(
+      res,
+      "Impossible de générer le spécimen Factur-X. Vérifiez les champs saisis."
+    );
+    throw new ApiError(res.status, msg);
+  }
+
+  const blob = await res.blob();
+  const filename = extractFilenameFromHeader(
+    res.headers.get("Content-Disposition"),
+    `facturx-specimen-${payload.invoice_number || "modele"}.pdf`
+  );
+  return { blob, filename };
+}
