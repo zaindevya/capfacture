@@ -44,6 +44,13 @@ class Settings(BaseSettings):
     vertex_location: str = "europe-west9"
     gemini_model: str = "gemini-2.5-flash"
     llm_timeout_seconds: float = 30.0
+    stripe_secret_key: str = ""
+    stripe_webhook_secret: str = ""
+    stripe_price_sme_unlock: str = ""
+    stripe_price_cabinet_pass: str = ""
+    stripe_success_url: str = ""
+    stripe_cancel_url: str = ""
+    cabinet_pass_expiry: str = "2027-10-31T23:59:59Z"
 
     @model_validator(mode="after")
     def _reject_insecure_production_config(self) -> "Settings":

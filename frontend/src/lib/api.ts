@@ -616,3 +616,27 @@ export async function generateFacturXSpecimen(
   );
   return { blob, filename };
 }
+
+export type BillingPlan = "SME_UNLOCK" | "CABINET_PASS";
+
+export async function createCheckoutSession(
+  plan: BillingPlan,
+  jobId?: string
+): Promise<{ checkout_url: string }> {
+  const res = await fetch(`${getApiBaseUrl()}/api/v1/billing/checkout`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ plan, job_id: jobId ?? null }),
+    credentials: "include",
+  });
+
+  if (!res.ok) {
+    const msg = await parseErrorDetail(
+      res,
+      "Impossible d'initialiser le paiement en ligne Stripe."
+    );
+    throw new ApiError(res.status, msg);
+  }
+
+  return (await res.json()) as { checkout_url: string };
+}

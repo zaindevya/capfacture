@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertCircle, ArrowLeft, Clock, Loader2 } from "lucide-react";
+import { AlertCircle, ArrowLeft, CheckCircle2, Clock, Loader2 } from "lucide-react";
 
 import { LockedBanner } from "@/components/job/locked-banner";
 import { PreviewTable } from "@/components/job/preview-table";
@@ -23,9 +23,10 @@ import { getJobStatusLabel } from "@/lib/status-labels";
 
 interface JobClientProps {
   jobId: string;
+  paymentStatus?: string;
 }
 
-export function JobClient({ jobId }: JobClientProps) {
+export function JobClient({ jobId, paymentStatus }: JobClientProps) {
   const [preview, setPreview] = useState<JobPreviewResponse | null>(null);
   const [liveProgress, setLiveProgress] = useState<JobProgressEvent | null>(null);
   const [loading, setLoading] = useState(true);
@@ -81,6 +82,24 @@ export function JobClient({ jobId }: JobClientProps) {
 
   const currentStatus = liveProgress?.status ?? preview?.status;
   const shouldStream = currentStatus === "PENDING" || currentStatus === "RUNNING";
+
+  useEffect(() => {
+    if (paymentStatus !== "success" || !preview) return;
+    if (preview.is_unlocked && preview.status !== "PARTIAL_FREE") return;
+
+    let attempts = 0;
+    const timer = window.setInterval(() => {
+      attempts += 1;
+      void fetchPreview();
+      if (attempts >= 15) {
+        window.clearInterval(timer);
+      }
+    }, 2000);
+
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, [paymentStatus, preview, fetchPreview]);
 
   useEffect(() => {
     if (!shouldStream) return;
@@ -193,6 +212,18 @@ export function JobClient({ jobId }: JobClientProps) {
         </Button>
       </div>
 
+      {paymentStatus === "success" && (
+        <Alert className="border-emerald-200 bg-emerald-50 text-emerald-950">
+          <CheckCircle2 className="h-4 w-4 text-emerald-700" aria-hidden="true" />
+          <AlertTitle>Paiement confirmé !</AlertTitle>
+          <AlertDescription>
+            {preview.is_unlocked
+              ? "Votre fichier est débloqué. L'enrichissement SIRENE des lignes restantes et les exports complets sont disponibles."
+              : "Confirmation en cours de réception… L'enrichissement SIRENE des lignes 16+ va démarrer automatiquement."}
+          </AlertDescription>
+        </Alert>
+      )}
+
       {shouldStream && (
         <Card aria-live="polite">
           <CardHeader className="pb-3">
@@ -239,7 +270,7 @@ export function JobClient({ jobId }: JobClientProps) {
       {preview.is_unlocked ? (
         <UnlockedPanel jobId={jobId} onAnnuaireImported={fetchPreview} />
       ) : (
-        <LockedBanner remainingRows={remainingRows} />
+        <LockedBanner jobId={jobId} remainingRows={remainingRows} />
       )}
     </div>
   );

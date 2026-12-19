@@ -7,7 +7,7 @@ import { AlertCircle, FileText, Loader2, Lock, UploadCloud } from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { ApiError, uploadPdfAuditJob } from "@/lib/api";
+import { ApiError, createCheckoutSession, uploadPdfAuditJob } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 const MAX_PDF_BYTES = 10 * 1024 * 1024;
@@ -30,8 +30,30 @@ export function PdfDropzone() {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+  const [isCheckingOut, setIsCheckingOut] = useState(false);
   const [selectedName, setSelectedName] = useState<string | null>(null);
   const [error, setError] = useState<{ status?: number; message: string } | null>(null);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
+
+  async function handleCabinetCheckout() {
+    setCheckoutError(null);
+    setIsCheckingOut(true);
+    try {
+      const { checkout_url } = await createCheckoutSession("CABINET_PASS");
+      window.location.href = checkout_url;
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        router.push("/connexion");
+        return;
+      }
+      setCheckoutError(
+        err instanceof ApiError
+          ? err.message
+          : "Impossible d'initialiser le paiement Stripe. Veuillez réessayer."
+      );
+      setIsCheckingOut(false);
+    }
+  }
 
   async function handleFile(file: File) {
     setError(null);
@@ -139,11 +161,26 @@ export function PdfDropzone() {
         <Alert>
           <Lock className="h-4 w-4" aria-hidden="true" />
           <AlertTitle>Audit gratuit déjà utilisé</AlertTitle>
-          <AlertDescription className="space-y-2">
+          <AlertDescription className="space-y-3">
             <p>{error.message}</p>
-            <Button asChild variant="outline" size="sm">
-              <Link href="/connexion">Accéder à l&apos;Espace Cabinet</Link>
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                disabled={isCheckingOut}
+                onClick={() => void handleCabinetCheckout()}
+              >
+                {isCheckingOut && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                Activer le Pack Cabinet — 299 € HT
+              </Button>
+              <Button asChild variant="outline" size="sm">
+                <Link href="/tarifs">Voir les tarifs</Link>
+              </Button>
+            </div>
+            {checkoutError && (
+              <p className="text-xs font-medium text-red-700">{checkoutError}</p>
+            )}
           </AlertDescription>
         </Alert>
       )}

@@ -28,6 +28,7 @@ dependencies = [
     "factur-x>=7.10",
     "lxml>=6.2.1",
     "saxonche>=13.1.1",
+    "stripe>=17.2.0",
 ]
 
 [dependency-groups]

@@ -1,26 +1,37 @@
 "use client";
 
 import { useState } from "react";
-import { Lock, Sparkles } from "lucide-react";
+import { AlertCircle, Loader2, Lock, Sparkles } from "lucide-react";
 
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+import { ApiError, createCheckoutSession } from "@/lib/api";
 
 interface LockedBannerProps {
+  jobId: string;
   remainingRows: number;
 }
 
-export function LockedBanner({ remainingRows }: LockedBannerProps) {
-  const [open, setOpen] = useState(false);
+export function LockedBanner({ jobId, remainingRows }: LockedBannerProps) {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleUnlock() {
+    setError(null);
+    setLoading(true);
+    try {
+      const { checkout_url } = await createCheckoutSession("SME_UNLOCK", jobId);
+      window.location.href = checkout_url;
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setError(err.message);
+      } else {
+        setError("Impossible de joindre le service de paiement. Veuillez réessayer.");
+      }
+      setLoading(false);
+    }
+  }
 
   return (
     <div className="relative">
@@ -36,46 +47,47 @@ export function LockedBanner({ remainingRows }: LockedBannerProps) {
       </div>
 
       <Card className="mt-4 border-blue-200 bg-gradient-to-br from-blue-50 via-white to-slate-50 shadow-sm">
-        <CardContent className="flex flex-col items-start justify-between gap-4 p-6 sm:flex-row sm:items-center">
-          <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-blue-800">
-              <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-              {remainingRows > 0
-                ? `${remainingRows.toLocaleString("fr-FR")} ligne(s) supplémentaire(s) masquée(s)`
-                : "Export complet verrouillé"}
+        <CardContent className="space-y-4 p-6">
+          <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+            <div className="space-y-1.5">
+              <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-blue-800">
+                <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                {remainingRows > 0
+                  ? `${remainingRows.toLocaleString("fr-FR")} ligne(s) supplémentaire(s) masquée(s)`
+                  : "Export complet verrouillé"}
+              </div>
+              <h3 className="text-lg font-bold text-slate-900">
+                Débloquer le fichier complet et le lot Annuaire PPF — 79 € HT (paiement unique)
+              </h3>
+              <p className="text-sm text-slate-600">
+                Inclut l&apos;enrichissement SIRENE de toutes les lignes, l&apos;export CSV/Excel
+                nettoyé et le lot ZIP conforme Chorus Pro (≤ 5 000 SIREN / ≤ 900 Ko).
+              </p>
             </div>
-            <h3 className="text-lg font-bold text-slate-900">
-              Débloquer le fichier complet et le lot Annuaire PPF — 79 € HT (paiement unique)
-            </h3>
-            <p className="text-sm text-slate-600">
-              Inclut l&apos;enrichissement SIRENE de toutes les lignes, l&apos;export CSV/Excel
-              nettoyé et le lot ZIP conforme Chorus Pro (≤ 5 000 SIREN / ≤ 900 Ko).
-            </p>
+
+            <Button
+              variant="primary"
+              size="lg"
+              className="shrink-0"
+              disabled={loading}
+              onClick={() => void handleUnlock()}
+            >
+              {loading ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Sparkles className="h-4 w-4" aria-hidden="true" />
+              )}
+              {loading ? "Redirection vers Stripe…" : "Débloquer pour 79 € HT"}
+            </Button>
           </div>
 
-          <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger asChild>
-              <Button variant="primary" size="lg" className="shrink-0">
-                <Sparkles className="h-4 w-4" aria-hidden="true" />
-                Débloquer pour 79 € HT
-              </Button>
-            </DialogTrigger>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>Paiement Stripe disponible au lancement (juin 2027)</DialogTitle>
-                <DialogDescription>
-                  Vous utilisez actuellement la version R&amp;D de CapFacture. Le paiement unique
-                  Stripe (79 € HT) et le déverrouillage automatique des lignes 16+ seront activés
-                  lors du lancement commercial en juin 2027.
-                </DialogDescription>
-              </DialogHeader>
-              <div className="mt-4 flex justify-end">
-                <DialogClose asChild>
-                  <Button variant="default">Compris</Button>
-                </DialogClose>
-              </div>
-            </DialogContent>
-          </Dialog>
+          {error && (
+            <Alert variant="destructive">
+              <AlertCircle className="h-4 w-4" aria-hidden="true" />
+              <AlertTitle>Paiement indisponible</AlertTitle>
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
         </CardContent>
       </Card>
     </div>

@@ -23,6 +23,7 @@ import {
   ApiError,
   AuthMeResponse,
   ClientFolderItem,
+  createCheckoutSession,
   createClientFolder,
   getAuthMe,
   listClientFolders,
@@ -48,6 +49,11 @@ export default function CabinetDashboardPage() {
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [logoMessage, setLogoMessage] = useState<string | null>(null);
   const [uploadingFolderId, setUploadingFolderId] = useState<string | null>(null);
+  const [checkingOut, setCheckingOut] = useState(false);
+  const [paymentSuccess] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return new URLSearchParams(window.location.search).get("payment") === "success";
+  });
 
   useEffect(() => {
     let active = true;
@@ -139,6 +145,22 @@ export default function CabinetDashboardPage() {
     router.replace("/connexion");
   }
 
+  async function handleActivateCabinet() {
+    setError(null);
+    setCheckingOut(true);
+    try {
+      const { checkout_url } = await createCheckoutSession("CABINET_PASS");
+      window.location.href = checkout_url;
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : "Impossible d'initialiser le paiement Stripe."
+      );
+      setCheckingOut(false);
+    }
+  }
+
   if (loading) {
     return (
       <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-12 text-sm text-slate-700 sm:px-6">
@@ -183,14 +205,44 @@ export default function CabinetDashboardPage() {
         </Alert>
       )}
 
+      {paymentSuccess && (
+        <Alert className="border-emerald-200 bg-emerald-50 text-emerald-950">
+          <CheckCircle2 className="h-4 w-4 text-emerald-700" aria-hidden="true" />
+          <AlertTitle>Paiement confirmé !</AlertTitle>
+          <AlertDescription>
+            {isActive
+              ? "Votre Pack Cabinet est actif jusqu'au 31/10/2027. Vous pouvez créer vos dossiers clients."
+              : "Confirmation en cours de réception par Stripe. Actualisez la page dans quelques secondes si votre Pack n'apparaît pas encore actif."}
+          </AlertDescription>
+        </Alert>
+      )}
+
       {!isActive ? (
         <Alert>
           <Building2 className="h-4 w-4" aria-hidden="true" />
           <AlertTitle>Aucun Pack Cabinet actif</AlertTitle>
-          <AlertDescription>
-            Votre compte est bien connecté, mais aucun Pack Cabinet actif n&apos;est associé à cet
-            espace. Activez un Pack Cabinet pour créer des dossiers clients isolés, personnaliser
-            vos rapports PDF avec votre logo et débloquer l&apos;ensemble des traitements.
+          <AlertDescription className="space-y-3">
+            <p>
+              Votre compte est bien connecté, mais aucun Pack Cabinet actif n&apos;est associé à
+              cet espace. Activez un Pack Cabinet (299 € HT jusqu&apos;au 31/10/2027) pour créer
+              des dossiers clients isolés, personnaliser vos rapports PDF avec votre logo et
+              débloquer l&apos;ensemble des traitements.
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                disabled={checkingOut}
+                onClick={() => void handleActivateCabinet()}
+              >
+                {checkingOut && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                Activer le Pack Cabinet — 299 € HT
+              </Button>
+              <Button asChild variant="outline" size="sm">
+                <Link href="/tarifs">Voir le détail des tarifs</Link>
+              </Button>
+            </div>
           </AlertDescription>
         </Alert>
       ) : (
