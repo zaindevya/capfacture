@@ -34,6 +34,23 @@ services:
       timeout: 5s
       retries: 10
 
+  # One-shot init: Alembic migrations + Procrastinate job-queue schema (idempotent).
+  # `procrastinate schema --apply` is not re-runnable (plain CREATE TYPE), so the module below
+  # applies the exact same schema only when `procrastinate_jobs` does not exist yet.
+  migrate:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: capfacture_migrate
+    restart: "no"
+    env_file:
+      - .env.prod
+    command: >
+      sh -c "alembic upgrade head && python -m app.worker.ensure_schema"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   backend:
     build:
       context: ./backend
@@ -43,10 +60,12 @@ services:
     env_file:
       - .env.prod
     command: >
-      sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2"
+      sh -c "uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2"
     depends_on:
       postgres:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/health')\""]
       interval: 10s
@@ -62,10 +81,25 @@ services:
     env_file:
       - .env.prod
     command: >
-      procrastinate --app=app.worker.app.procrastinate_app worker
+      python -m procrastinate --app=app.worker.app.procrastinate_app worker --concurrency 4
+    environment:
+      # Vertex AI Application Default Credentials (service account JSON mounted read-only below).
+      GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/gcp-sa.json
+    volumes:
+      # Host path of the Vertex AI service-account key (roles/aiplatform.user). Never commit it:
+      # create ./secrets/gcp-sa.json on the server (the `secrets/` folder is git-ignored).
+      - ./secrets/gcp-sa.json:/run/secrets/gcp-sa.json:ro
+    healthcheck:
+      test: ["CMD-SHELL", "python -m procrastinate --app=app.worker.app.procrastinate_app healthchecks"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
     depends_on:
       postgres:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
 
   frontend:
     build:

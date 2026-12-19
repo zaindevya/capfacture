@@ -8,7 +8,7 @@ import secrets
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, field_validator
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
 from app.core.logging import log_event
 from app.core.mailer import Mailer, build_magic_link_email, get_mailer
+from app.core.rate_limit import client_ip, email_identity, enforce_rate_limit
 from app.core.security import (
     AuthContext,
     clear_access_cookie,
@@ -82,10 +83,24 @@ def _serialize_auth_context(auth: AuthContext) -> dict[str, Any]:
 @router.post("/magic-link", status_code=202)
 async def request_magic_link(
     payload: MagicLinkRequest,
+    request: Request,
     db: Annotated[AsyncSession, Depends(get_db)],
     mailer: Annotated[Mailer, Depends(get_mailer)],
 ) -> dict[str, str]:
     """Create user/workspace on first login, store SHA-256 token hash (15 min), send email."""
+    # Throttle BEFORE any DB write or outbound e-mail to prevent mail-bombing and spam signups.
+    enforce_rate_limit(
+        "magic_link_ip",
+        client_ip(request),
+        limit=settings.rate_limit_magic_link_per_ip,
+        window_seconds=settings.rate_limit_window_seconds,
+    )
+    enforce_rate_limit(
+        "magic_link_email",
+        email_identity(payload.email),
+        limit=settings.rate_limit_magic_link_per_email,
+        window_seconds=settings.rate_limit_window_seconds,
+    )
     user = (await db.execute(select(User).where(User.email == payload.email))).scalar_one_or_none()
 
     if user is None:

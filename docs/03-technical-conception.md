@@ -294,10 +294,12 @@ CREATE TABLE jobs (
     input_s3_key TEXT,
     output_s3_key TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    expires_at TIMESTAMPTZ NOT NULL DEFAULT (now() + INTERVAL '24 hours')
+    expires_at TIMESTAMPTZ NOT NULL DEFAULT (now() + INTERVAL '24 hours'),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now() -- worker heartbeat (Alembic 0002), bumped on every UPDATE
 );
 
 CREATE INDEX idx_jobs_expires_at ON jobs(expires_at);
+CREATE INDEX idx_jobs_running_updated_at ON jobs(updated_at) WHERE status = 'RUNNING'; -- stale-job recovery
 CREATE INDEX idx_jobs_anon_token ON jobs(anon_session_token) WHERE anon_session_token IS NOT NULL;
 CREATE INDEX idx_jobs_workspace ON jobs(workspace_id) WHERE workspace_id IS NOT NULL;
 CREATE INDEX idx_jobs_client_folder ON jobs(client_folder_id) WHERE client_folder_id IS NOT NULL;
@@ -442,3 +444,13 @@ stateDiagram-v2
 | `SWE-NFR-004` | `frontend` | — | — | Manual |
 | `SWE-SEC-001` | `worker` / `infra` | `jobs` | All endpoints | Integration |
 | `SWE-SEC-002` | `api` | `workspaces`, `jobs` | All endpoints | Security Audit |
+
+## Production Hardening Addendum (Pre-Prod Audit)
+
+- **Init order (prod compose)**: a one-shot `migrate` service runs `alembic upgrade head` then `python -m app.worker.ensure_schema` (applies the Procrastinate schema only if `procrastinate_jobs` is absent, because `procrastinate schema --apply` is not re-runnable). `backend` and `worker` start only after it completes successfully. The worker runs with `--concurrency 4` and a `procrastinate healthchecks` container healthcheck.
+- **Fail-closed config** (`APP_ENV=production`): startup aborts on mock LLM, missing `GCP_PROJECT_ID`, default MinIO credentials / `localhost` S3 endpoint, or empty Stripe keys.
+- **Rate limiting** (in-memory sliding window per API process, client IP = right-most `X-Forwarded-For` set by Caddy): magic-link 5 / 15 min per IP and 3 / 15 min per e-mail; PDF audit 3 / h per IP (non-cabinet); CSV upload and `/facturx/*` 20 / 15 min per IP; HTTP `429` + `Retry-After`. Disable with `RATE_LIMIT_ENABLED=false` (tests only).
+- **Free PDF audit quota**: enforced for anonymous sessions *and* authenticated workspaces without an active Cabinet Pack, serialized by a row lock on `workspaces` (or `pg_advisory_xact_lock` on the anonymous token).
+- **Billing**: checkout rejected with `409` when the job has < 2 h left or a Cabinet Pack is already active. Webhook handles `checkout.session.completed` (paid) and `checkout.session.async_payment_succeeded`; an expired/missing job at payment time is marked `FAILED` and a `CRITICAL` `EXPIRED_AT_PAYMENT` log is emitted for refund follow-up; if enqueueing fails the `stripe_events` row is deleted and HTTP `500` is returned so Stripe retries. Cabinet expiry is `max(CABINET_PASS_EXPIRY, now + 30 d)`; checkout is closed (`503`) once the configured end date is < 30 days away.
+- **Worker**: CSV and PDF jobs are deferred with a per-job Procrastinate `lock` (no overlapping runs). `DINUM_UNAVAILABLE` rows keep `dinum_enriched = false`. Before writing `PARTIAL_FREE` the job is re-read `FOR UPDATE`; if it became unlocked meanwhile, the same run continues with rows `15..N`. A periodic `recover_stale_jobs` task (every 10 min) re-enqueues (max 2 attempts) or fails jobs `RUNNING` for > 30 min (`updated_at` heartbeat).
+- **SSE**: `/jobs/{id}/events` never holds a pooled DB session across the stream; each poll tick uses its own short-lived session.

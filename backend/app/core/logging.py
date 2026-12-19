@@ -33,6 +33,10 @@ _ALLOWED_FIELDS = frozenset(
         "overall_score",
         "workspace_id",
         "folder_id",
+        "event_id",
+        "event_type",
+        "plan",
+        "reason",
     }
 )
 

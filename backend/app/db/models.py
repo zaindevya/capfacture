@@ -17,6 +17,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    func,
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
@@ -133,6 +134,11 @@ class Job(Base):
         ),
         Index("idx_jobs_expires_at", "expires_at"),
         Index(
+            "idx_jobs_running_updated_at",
+            "updated_at",
+            postgresql_where=text("status = 'RUNNING'"),
+        ),
+        Index(
             "idx_jobs_anon_token",
             "anon_session_token",
             postgresql_where=text("anon_session_token IS NOT NULL"),
@@ -179,6 +185,13 @@ class Job(Base):
         DateTime(timezone=True),
         nullable=False,
         server_default=text("(now() + INTERVAL '24 hours')"),
+    )
+    # Worker heartbeat: bumped by every ORM UPDATE (stale-RUNNING job recovery relies on it).
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=text("now()"),
+        onupdate=func.now(),
     )
 
     workspace: Mapped[Workspace | None] = relationship(back_populates="jobs")

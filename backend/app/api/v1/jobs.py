@@ -24,10 +24,11 @@ from fastapi import (
 )
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.config import settings
 from app.core.logging import log_event
+from app.core.rate_limit import limit_uploads_per_ip
 from app.core.security import (
     AuthContext,
     create_signed_anon_token,
@@ -37,7 +38,7 @@ from app.core.security import (
     set_anon_cookie,
 )
 from app.db.models import CleanRow, ClientFolder, Job
-from app.db.session import get_db
+from app.db.session import async_session_factory, get_db
 from app.modules.cleaner.annuaire import EmptyAnnuaireExportError
 from app.modules.cleaner.exporter import (
     export_rows_to_annuaire_zip,
@@ -49,7 +50,7 @@ from app.modules.cleaner.pipeline import prepare_local_rows
 from app.modules.cleaner.sniffer import IngestionError, ingest_file
 from app.storage.s3 import S3StorageClient
 from app.worker.app import procrastinate_app
-from app.worker.tasks import enrich_csv_job
+from app.worker.tasks import defer_enrich_csv_job
 
 
 async def _read_bounded(file: UploadFile) -> bytes:
@@ -76,7 +77,7 @@ def get_s3_client() -> S3StorageClient:
 
 async def _default_enqueue(job_id: str) -> None:
     async with procrastinate_app.open_async():
-        await enrich_csv_job.defer_async(job_id=job_id)
+        await defer_enrich_csv_job(job_id)
 
 
 def get_enqueue_fn() -> EnqueueFn:
@@ -84,7 +85,16 @@ def get_enqueue_fn() -> EnqueueFn:
     return _default_enqueue
 
 
-@router.post("/csv", status_code=202)
+def get_session_factory() -> async_sessionmaker[AsyncSession]:
+    """Dependency returning the async session factory without acquiring a connection."""
+    return async_session_factory
+
+
+@router.post(
+    "/csv",
+    status_code=202,
+    dependencies=[Depends(limit_uploads_per_ip("csv_upload"))],
+)
 async def upload_csv_job(
     request: Request,
     response: Response,
@@ -116,11 +126,12 @@ async def upload_csv_job(
     filename = file.filename or "upload.csv"
 
     try:
-        ingestion = ingest_file(raw_bytes, filename)
+        # CPU-bound polars/calamine parsing must not block the event loop.
+        ingestion = await asyncio.to_thread(ingest_file, raw_bytes, filename)
     except IngestionError as exc:
         raise HTTPException(status_code=exc.http_status, detail=exc.message) from exc
 
-    prepared_rows, summary_stats = prepare_local_rows(ingestion)
+    prepared_rows, summary_stats = await asyncio.to_thread(prepare_local_rows, ingestion)
     job_id = uuid.uuid4()
     ext = Path(filename).suffix.lower() or ".csv"
     s3_key = f"jobs/{job_id}/input{ext}"
@@ -174,7 +185,15 @@ async def upload_csv_job(
     )
     await db.commit()
 
-    await enqueue(str(job_id))
+    try:
+        await enqueue(str(job_id))
+    except Exception as exc:
+        job.status = "FAILED"
+        await db.commit()
+        raise HTTPException(
+            status_code=503,
+            detail="Service momentanément indisponible. Veuillez réessayer dans quelques instants.",
+        ) from exc
     if is_new_token:
         set_anon_cookie(response, anon_token)
 
@@ -193,40 +212,56 @@ async def upload_csv_job(
 async def stream_job_events(
     job_id: uuid.UUID,
     request: Request,
-    db: Annotated[AsyncSession, Depends(get_db)],
-    auth: Annotated[AuthContext | None, Depends(get_optional_auth)],
+    session_factory: Annotated[async_sessionmaker[AsyncSession], Depends(get_session_factory)],
 ) -> StreamingResponse:
-    """Emit SSE progress events every <= 2s until PARTIAL_FREE, COMPLETED, or FAILED."""
+    """Emit SSE progress events every <= 2s until PARTIAL_FREE, COMPLETED, or FAILED.
+
+    No ``Depends(get_db)`` here on purpose: a pooled connection must never be held for the whole
+    lifetime of a stream. Ownership is checked up front in a short session, then every poll tick
+    opens and closes its own session before sleeping.
+    """
     anon_token = get_valid_anon_token_from_request(request)
-    workspace_id = auth.workspace.id if auth is not None else None
-    # Validate ownership & 24h TTL upfront before opening the stream
-    await get_owned_job(job_id, db, anon_token, workspace_id=workspace_id)
+    async with session_factory() as session:
+        auth = await get_optional_auth(request, session)
+        workspace_id = auth.workspace.id if auth is not None else None
+        # Validate ownership & 24h TTL upfront before opening the stream
+        await get_owned_job(job_id, session, anon_token, workspace_id=workspace_id)
 
     async def event_generator() -> AsyncGenerator[str, None]:
         started = time.monotonic()
         while True:
-            db.expire_all()
-            current_job = await get_owned_job(job_id, db, anon_token, workspace_id=workspace_id)
+            try:
+                async with session_factory() as session:
+                    current_job = await get_owned_job(
+                        job_id, session, anon_token, workspace_id=workspace_id
+                    )
+                    progress = current_job.progress_pct
+                    processed = current_job.processed_rows
+                    total = current_job.total_rows
+                    status = current_job.status
+            except HTTPException as exc:
+                # Job expired or purged mid-stream: tell the client, then close cleanly.
+                yield f"data: {json.dumps({'status': 'FAILED', 'error': exc.detail})}\n\n"
+                break
+
             eta_seconds: int | None = None
-            if (
-                current_job.processed_rows > 0
-                and current_job.total_rows > current_job.processed_rows
-            ):
+            if processed > 0 and total > processed:
                 elapsed = max(0.1, time.monotonic() - started)
-                rate = current_job.processed_rows / elapsed
-                eta_seconds = int((current_job.total_rows - current_job.processed_rows) / rate)
+                rate = processed / elapsed
+                eta_seconds = int((total - processed) / rate)
 
             payload = {
-                "progress": current_job.progress_pct,
-                "processed_rows": current_job.processed_rows,
-                "total_rows": current_job.total_rows,
-                "status": current_job.status,
+                "progress": progress,
+                "processed_rows": processed,
+                "total_rows": total,
+                "status": status,
                 "eta_seconds": eta_seconds,
             }
             yield f"data: {json.dumps(payload)}\n\n"
 
-            if current_job.status in {"PARTIAL_FREE", "COMPLETED", "FAILED"}:
+            if status in {"PARTIAL_FREE", "COMPLETED", "FAILED"}:
                 break
+            # Session is already closed here: no DB connection is held while sleeping.
             await asyncio.sleep(min(2.0, settings.sse_poll_interval_seconds))
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")

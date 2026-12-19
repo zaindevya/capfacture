@@ -6,7 +6,8 @@ import asyncio
 import logging
 import time
 import uuid
-from datetime import UTC, datetime
+from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import delete, select
@@ -23,11 +24,120 @@ from app.modules.auditor.extractor import (
 )
 from app.modules.auditor.report import render_audit_report_pdf
 from app.modules.auditor.rules import evaluate_invoice_compliance
-from app.modules.cleaner.dinum_client import DinumClient, PostgresSireneCacheStore
+from app.modules.cleaner.dinum_client import (
+    DinumClient,
+    DinumEnrichmentResult,
+    PostgresSireneCacheStore,
+)
 from app.modules.cleaner.pipeline import compute_summary_stats
 from app.modules.cleaner.validators import compute_french_tva, validate_siren
 from app.storage.s3 import S3StorageClient
 from app.worker.app import procrastinate_app
+
+ENRICH_STALE_AFTER = timedelta(minutes=30)
+MAX_RECOVERY_ATTEMPTS = 2
+
+DeferFn = Callable[[str], Awaitable[None]]
+
+
+def _is_enriched(row: CleanRow) -> bool:
+    return bool((row.enriched_data or {}).get("dinum_enriched"))
+
+
+async def _reload_job_for_update(session: AsyncSession, job_id: uuid.UUID) -> Job:
+    """Re-read the job from PostgreSQL under a row lock (fresh ``is_unlocked``, no stale ORM state).
+
+    The lock is held until the caller commits, so a concurrent Stripe webhook cannot flip
+    ``is_unlocked`` between this read and the final status write.
+    """
+    stmt = (
+        select(Job)
+        .where(Job.id == job_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    return (await session.execute(stmt)).scalar_one()
+
+
+def _apply_dinum_result(row: CleanRow, res: DinumEnrichmentResult) -> bool:
+    """Merge a DINUM result into a row. Return False when DINUM was unavailable (retry later)."""
+    if res.matched_siren:
+        row.matched_siren = res.matched_siren
+    row.status = res.status
+
+    if res.status == "DINUM_UNAVAILABLE":
+        # Leave dinum_enriched untouched so a retry / paid pass re-attempts this row.
+        return False
+
+    enriched = dict(row.enriched_data or {})
+    new_enriched: dict[str, Any] = dict(enriched)
+    new_enriched["dinum_enriched"] = True
+    if res.raison_sociale is not None:
+        new_enriched["raison_sociale"] = res.raison_sociale
+    if res.adresse is not None:
+        new_enriched["adresse"] = res.adresse
+    if res.confidence_score is not None:
+        new_enriched["confidence_score"] = res.confidence_score
+
+    if new_enriched.get("tva_computed") is True and res.status not in {"VALID", "FUZZY_MATCH"}:
+        new_enriched["tva_intra"] = None
+        new_enriched["tva_valid"] = None
+        new_enriched["tva_computed"] = False
+    elif (
+        not new_enriched.get("tva_computed")
+        and isinstance(new_enriched.get("tva_intra"), str)
+        and len(new_enriched["tva_intra"]) == 13
+        and res.matched_siren
+        and new_enriched["tva_intra"][4:] != res.matched_siren
+    ):
+        new_enriched["tva_valid"] = False
+        flags = list(new_enriched.get("flags") or [])
+        if "TVA_SIREN_MISMATCH" not in flags:
+            flags.append("TVA_SIREN_MISMATCH")
+        new_enriched["flags"] = flags
+
+    if (
+        not new_enriched.get("tva_intra")
+        and res.matched_siren
+        and validate_siren(res.matched_siren)
+        and res.status in {"VALID", "FUZZY_MATCH"}
+    ):
+        new_enriched["tva_intra"] = compute_french_tva(res.matched_siren)
+        new_enriched["tva_valid"] = True
+        new_enriched["tva_computed"] = True
+
+    row.enriched_data = new_enriched
+    return True
+
+
+async def _lookup_row(client: DinumClient, row: CleanRow) -> DinumEnrichmentResult:
+    """Direct SIREN/SIRET lookup when the identifier is reliable, else fuzzy name matching."""
+    enriched = row.enriched_data or {}
+    siret = enriched.get("siret")
+    if (
+        not enriched.get("route_to_fuzzy")
+        and row.matched_siren
+        and validate_siren(row.matched_siren)
+    ):
+        return await client.enrich_direct(
+            siren=row.matched_siren,
+            siret=siret if isinstance(siret, str) and len(siret) == 14 else None,
+            raw_name=enriched.get("raw_name"),
+            raw_address=enriched.get("raw_address"),
+        )
+    return await client.fuzzy_match(
+        raw_name=enriched.get("raw_name"),
+        postal_code=enriched.get("raw_code_postal"),
+        surviving_prefix=enriched.get("surviving_prefix"),
+        raw_address=enriched.get("raw_address"),
+    )
+
+
+def _progress_pct(job: Job, *, unlocked: bool) -> int:
+    if job.total_rows <= 0:
+        return job.progress_pct
+    cap = 100 if unlocked or job.total_rows <= settings.free_preview_limit else 99
+    return min(cap, int((job.processed_rows / job.total_rows) * 100))
 
 
 async def run_enrich_csv_job(
@@ -36,16 +146,22 @@ async def run_enrich_csv_job(
     session_factory: async_sessionmaker[AsyncSession] = async_session_factory,
     dinum_client: DinumClient | None = None,
 ) -> None:
-    """Enrich CSV job rows via DINUM (capped to 15 rows when locked; full when unlocked)."""
+    """Enrich CSV job rows via DINUM (capped to 15 rows when locked; full when unlocked).
+
+    The run is idempotent and race-safe against the Stripe webhook: if the job gets unlocked
+    while a free-tier pass is running, the same run keeps enriching rows ``15..N`` instead of
+    overwriting the unlocked job with ``PARTIAL_FREE``.
+    """
     started = time.perf_counter()
     parsed_job_id = uuid.UUID(job_id)
 
     async with session_factory() as session:
         job = await session.get(Job, parsed_job_id)
-        if job is None or job.expires_at < datetime.now(UTC):
+        if job is None or job.expires_at < datetime.now(UTC) or job.status == "COMPLETED":
             return
 
         job.status = "RUNNING"
+        job.updated_at = datetime.now(UTC)
         await session.commit()
 
         owns_client = dinum_client is None
@@ -58,108 +174,49 @@ async def run_enrich_csv_job(
                 .order_by(CleanRow.row_index)
             )
             all_rows = list((await session.execute(stmt)).scalars().all())
+            already_done = sum(1 for r in all_rows if _is_enriched(r))
+            attempted: set[int] = set()
 
-            if job.is_unlocked:
-                target_rows = [
-                    r for r in all_rows if not (r.enriched_data or {}).get("dinum_enriched")
-                ]
-            else:
+            while True:
+                unlocked = job.is_unlocked
                 target_rows = [
                     r
                     for r in all_rows
-                    if r.row_index < settings.free_preview_limit
-                    and not (r.enriched_data or {}).get("dinum_enriched")
+                    if r.row_index not in attempted
+                    and not _is_enriched(r)
+                    and (unlocked or r.row_index < settings.free_preview_limit)
                 ]
+                total_to_process = len(target_rows)
 
-            already_done = sum(1 for r in all_rows if (r.enriched_data or {}).get("dinum_enriched"))
-            total_to_process = len(target_rows)
+                for idx, row in enumerate(target_rows, start=1):
+                    attempted.add(row.row_index)
+                    res = await _lookup_row(client, row)
+                    _apply_dinum_result(row, res)
+                    job.processed_rows = already_done + len(attempted)
+                    job.progress_pct = _progress_pct(job, unlocked=unlocked)
 
-            for idx, row in enumerate(target_rows, start=1):
-                enriched = dict(row.enriched_data or {})
-                route_to_fuzzy = bool(enriched.get("route_to_fuzzy"))
-                siret = enriched.get("siret")
-                raw_name = enriched.get("raw_name")
-                raw_address = enriched.get("raw_address")
-                raw_cp = enriched.get("raw_code_postal")
+                    if idx % 5 == 0 or idx == total_to_process:
+                        await session.commit()
 
-                if not route_to_fuzzy and row.matched_siren and validate_siren(row.matched_siren):
-                    res = await client.enrich_direct(
-                        siren=row.matched_siren,
-                        siret=siret if isinstance(siret, str) and len(siret) == 14 else None,
-                        raw_name=raw_name,
-                        raw_address=raw_address,
-                    )
+                await session.commit()
+
+                # Re-read is_unlocked from PostgreSQL under a row lock right before finalizing.
+                job = await _reload_job_for_update(session, parsed_job_id)
+                has_pending = any(
+                    r.row_index not in attempted and not _is_enriched(r) for r in all_rows
+                )
+                if job.is_unlocked and has_pending:
+                    await session.commit()  # release the row lock, then process rows 15..N
+                    continue
+
+                job.summary_stats = compute_summary_stats(all_rows)
+                if job.is_unlocked:
+                    job.status = "COMPLETED"
+                    job.progress_pct = 100
                 else:
-                    res = await client.fuzzy_match(
-                        raw_name=raw_name,
-                        postal_code=raw_cp,
-                        surviving_prefix=enriched.get("surviving_prefix"),
-                        raw_address=raw_address,
-                    )
-
-                if res.matched_siren:
-                    row.matched_siren = res.matched_siren
-                row.status = res.status
-
-                new_enriched: dict[str, Any] = dict(enriched)
-                new_enriched["dinum_enriched"] = True
-                if res.raison_sociale is not None:
-                    new_enriched["raison_sociale"] = res.raison_sociale
-                if res.adresse is not None:
-                    new_enriched["adresse"] = res.adresse
-                if res.confidence_score is not None:
-                    new_enriched["confidence_score"] = res.confidence_score
-
-                if new_enriched.get("tva_computed") is True and res.status not in {
-                    "VALID",
-                    "FUZZY_MATCH",
-                }:
-                    new_enriched["tva_intra"] = None
-                    new_enriched["tva_valid"] = None
-                    new_enriched["tva_computed"] = False
-                elif (
-                    not new_enriched.get("tva_computed")
-                    and isinstance(new_enriched.get("tva_intra"), str)
-                    and len(new_enriched["tva_intra"]) == 13
-                    and res.matched_siren
-                    and new_enriched["tva_intra"][4:] != res.matched_siren
-                ):
-                    new_enriched["tva_valid"] = False
-                    flags = list(new_enriched.get("flags") or [])
-                    if "TVA_SIREN_MISMATCH" not in flags:
-                        flags.append("TVA_SIREN_MISMATCH")
-                    new_enriched["flags"] = flags
-
-                if (
-                    not new_enriched.get("tva_intra")
-                    and res.matched_siren
-                    and validate_siren(res.matched_siren)
-                    and res.status in {"VALID", "FUZZY_MATCH"}
-                ):
-                    new_enriched["tva_intra"] = compute_french_tva(res.matched_siren)
-                    new_enriched["tva_valid"] = True
-                    new_enriched["tva_computed"] = True
-
-                row.enriched_data = new_enriched
-                job.processed_rows = already_done + idx
-                if job.total_rows > 0:
-                    job.progress_pct = min(
-                        99
-                        if not job.is_unlocked and job.total_rows > settings.free_preview_limit
-                        else 100,
-                        int((job.processed_rows / job.total_rows) * 100),
-                    )
-
-                if idx % 5 == 0 or idx == total_to_process:
-                    await session.commit()
-
-            job.summary_stats = compute_summary_stats(all_rows)
-            if job.is_unlocked:
-                job.status = "COMPLETED"
-                job.progress_pct = 100
-            else:
-                job.status = "PARTIAL_FREE"
-            await session.commit()
+                    job.status = "PARTIAL_FREE"
+                await session.commit()
+                break
 
             log_event(
                 logging.INFO,
@@ -197,6 +254,11 @@ async def enrich_csv_job(job_id: str) -> None:
     await run_enrich_csv_job(job_id)
 
 
+async def defer_enrich_csv_job(job_id: str) -> None:
+    """Enqueue CSV enrichment; the per-job lock serializes runs so they never overlap."""
+    await enrich_csv_job.configure(lock=f"csv:{job_id}").defer_async(job_id=job_id)
+
+
 async def run_audit_pdf_job(
     job_id: str,
     *,
@@ -216,7 +278,7 @@ async def run_audit_pdf_job(
 
     async with session_factory() as session:
         job = await session.get(Job, parsed_job_id)
-        if job is None or job.expires_at < datetime.now(UTC):
+        if job is None or job.expires_at < datetime.now(UTC) or job.status == "COMPLETED":
             return
 
         job.status = "RUNNING"
@@ -327,6 +389,11 @@ async def audit_pdf_job(job_id: str) -> None:
     await run_audit_pdf_job(job_id)
 
 
+async def defer_audit_pdf_job(job_id: str) -> None:
+    """Enqueue a PDF audit; the per-job lock prevents duplicate concurrent runs."""
+    await audit_pdf_job.configure(lock=f"pdf:{job_id}").defer_async(job_id=job_id)
+
+
 async def run_purge_expired_data(
     *,
     session_factory: async_sessionmaker[AsyncSession] = async_session_factory,
@@ -409,3 +476,74 @@ async def purge_expired_data(timestamp: int) -> None:
     """Hourly Procrastinate periodic task for 24h GDPR purge."""
     _ = timestamp
     await run_purge_expired_data()
+
+
+async def run_recover_stale_jobs(
+    *,
+    session_factory: async_sessionmaker[AsyncSession] = async_session_factory,
+    enqueue_csv: DeferFn | None = None,
+    enqueue_pdf: DeferFn | None = None,
+    now: datetime | None = None,
+) -> dict[str, int]:
+    """Re-enqueue or fail jobs stuck in RUNNING for > 30 min (worker crash / lost task).
+
+    The ``jobs.updated_at`` heartbeat is bumped by every worker commit, so a healthy long-running
+    enrichment is never considered stale. Each job is retried at most ``MAX_RECOVERY_ATTEMPTS``
+    times before being marked FAILED so users are never stuck forever.
+    """
+    current = now or datetime.now(UTC)
+    csv_defer = enqueue_csv or defer_enrich_csv_job
+    pdf_defer = enqueue_pdf or defer_audit_pdf_job
+    requeued: list[tuple[uuid.UUID, str]] = []
+    failed = 0
+
+    async with session_factory() as session:
+        stmt = select(Job).where(
+            Job.status == "RUNNING",
+            Job.updated_at < current - ENRICH_STALE_AFTER,
+            Job.expires_at > current,
+            Job.job_type.in_(("CSV_CLEAN", "PDF_AUDIT")),
+        )
+        for job in (await session.execute(stmt)).scalars().all():
+            stats = dict(job.summary_stats or {})
+            attempts = int(stats.get("recovery_attempts", 0))
+            if attempts >= MAX_RECOVERY_ATTEMPTS:
+                job.status = "FAILED"
+                failed += 1
+                continue
+            stats["recovery_attempts"] = attempts + 1
+            job.summary_stats = stats
+            job.updated_at = current
+            requeued.append((job.id, job.job_type))
+        await session.commit()
+
+    enqueued = 0
+    for stale_id, job_type in requeued:
+        try:
+            await (csv_defer if job_type == "CSV_CLEAN" else pdf_defer)(str(stale_id))
+            enqueued += 1
+        except Exception as exc:
+            log_event(
+                logging.ERROR,
+                "stale_job_requeue_failed",
+                module="worker",
+                job_id=stale_id,
+                error_type=type(exc).__name__,
+            )
+
+    log_event(
+        logging.WARNING if (requeued or failed) else logging.INFO,
+        "recover_stale_jobs_completed",
+        module="worker",
+        row_count=enqueued,
+        skipped_jobs=failed,
+    )
+    return {"requeued": enqueued, "failed": failed}
+
+
+@procrastinate_app.periodic(cron="*/10 * * * *")
+@procrastinate_app.task(name="recover_stale_jobs")
+async def recover_stale_jobs(timestamp: int) -> None:
+    """Every 10 minutes: recover jobs stuck in RUNNING for more than 30 minutes."""
+    _ = timestamp
+    await run_recover_stale_jobs()

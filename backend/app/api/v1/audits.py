@@ -10,11 +10,12 @@ from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile
-from sqlalchemy import select
+from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.core.logging import log_event
+from app.core.rate_limit import client_ip, enforce_rate_limit
 from app.core.security import (
     AuthContext,
     create_signed_anon_token,
@@ -23,12 +24,12 @@ from app.core.security import (
     get_valid_anon_token_from_request,
     set_anon_cookie,
 )
-from app.db.models import AuditReport, ClientFolder, Job
+from app.db.models import AuditReport, ClientFolder, Job, Workspace
 from app.db.session import get_db
 from app.modules.auditor.extractor import PdfValidationError, validate_pdf_bytes
 from app.storage.s3 import S3StorageClient
 from app.worker.app import procrastinate_app
-from app.worker.tasks import audit_pdf_job
+from app.worker.tasks import defer_audit_pdf_job
 
 router = APIRouter(prefix="/api/v1/jobs", tags=["audits"])
 
@@ -42,7 +43,7 @@ def get_s3_client() -> S3StorageClient:
 
 async def _default_audit_enqueue(job_id: str) -> None:
     async with procrastinate_app.open_async():
-        await audit_pdf_job.defer_async(job_id=job_id)
+        await defer_audit_pdf_job(job_id)
 
 
 def get_audit_enqueue_fn() -> AuditEnqueueFn:
@@ -60,6 +61,43 @@ async def _read_bounded_pdf(file: UploadFile) -> bytes:
             detail=f"Le fichier PDF dépasse la taille maximale autorisée ({max_mb} Mo).",
         )
     return data
+
+
+async def _lock_tenant_for_free_quota(
+    db: AsyncSession,
+    *,
+    workspace_id: uuid.UUID | None,
+    anon_token: str | None,
+) -> None:
+    """Serialize concurrent free-audit requests of one tenant until the transaction ends."""
+    if workspace_id is not None:
+        await db.execute(select(Workspace.id).where(Workspace.id == workspace_id).with_for_update())
+    elif anon_token is not None:
+        await db.execute(select(func.pg_advisory_xact_lock(func.hashtext(anon_token))))
+
+
+async def _free_audit_already_used(
+    db: AsyncSession,
+    *,
+    workspace_id: uuid.UUID | None,
+    anon_token: str | None,
+) -> bool:
+    """Return True when the tenant already holds a live (non-failed) PDF audit job."""
+    if workspace_id is not None:
+        tenant_filter = Job.workspace_id == workspace_id
+    else:
+        tenant_filter = and_(Job.workspace_id.is_(None), Job.anon_session_token == anon_token)
+    stmt = (
+        select(Job.id)
+        .where(
+            tenant_filter,
+            Job.job_type == "PDF_AUDIT",
+            Job.status.in_(("PENDING", "RUNNING", "COMPLETED")),
+            Job.expires_at > datetime.now(UTC),
+        )
+        .limit(1)
+    )
+    return (await db.execute(stmt)).scalar_one_or_none() is not None
 
 
 @router.post("/pdf-audit", status_code=202)
@@ -95,39 +133,41 @@ async def upload_pdf_audit_job(
         anon_token = None
         is_new_token = False
         is_unlocked = auth.is_cabinet_active
+        check_free_quota = not is_unlocked
     else:
         workspace_id = None
         anon_token = get_valid_anon_token_from_request(request)
         is_new_token = anon_token is None
         if anon_token is None:
             anon_token = create_signed_anon_token()
-        else:
-            existing_stmt = (
-                select(Job.id)
-                .where(
-                    Job.workspace_id.is_(None),
-                    Job.anon_session_token == anon_token,
-                    Job.job_type == "PDF_AUDIT",
-                    Job.status.in_(("PENDING", "RUNNING", "COMPLETED")),
-                    Job.expires_at > datetime.now(UTC),
-                )
-                .limit(1)
-            )
-            if (await db.execute(existing_stmt)).scalar_one_or_none() is not None:
-                raise HTTPException(
-                    status_code=402,
-                    detail=(
-                        "Votre audit PDF gratuit a déjà été utilisé pour cette session. "
-                        "Connectez-vous à un Espace Cabinet actif pour auditer d'autres factures."
-                    ),
-                )
         is_unlocked = False
+        check_free_quota = not is_new_token
+
+    if not is_unlocked:
+        # Cookie-less / multi-account bypasses of the free quota are bounded per IP.
+        enforce_rate_limit(
+            "pdf_audit_ip",
+            client_ip(request),
+            limit=settings.rate_limit_pdf_audit_per_ip,
+            window_seconds=settings.rate_limit_pdf_audit_window_seconds,
+        )
 
     raw_bytes = await _read_bounded_pdf(file)
     try:
         page_count = validate_pdf_bytes(raw_bytes, file.filename)
     except PdfValidationError as exc:
         raise HTTPException(status_code=exc.http_status, detail=exc.message) from exc
+
+    if check_free_quota:
+        await _lock_tenant_for_free_quota(db, workspace_id=workspace_id, anon_token=anon_token)
+        if await _free_audit_already_used(db, workspace_id=workspace_id, anon_token=anon_token):
+            raise HTTPException(
+                status_code=402,
+                detail=(
+                    "Votre audit PDF gratuit a déjà été utilisé. "
+                    "Activez un Pack Cabinet pour auditer d'autres factures."
+                ),
+            )
 
     job_id = uuid.uuid4()
     s3_key = f"jobs/{job_id}/input.pdf"
@@ -154,7 +194,15 @@ async def upload_pdf_audit_job(
     db.add(job)
     await db.commit()
 
-    await enqueue(str(job_id))
+    try:
+        await enqueue(str(job_id))
+    except Exception as exc:
+        job.status = "FAILED"
+        await db.commit()
+        raise HTTPException(
+            status_code=503,
+            detail="Service momentanément indisponible. Veuillez réessayer dans quelques instants.",
+        ) from exc
     if is_new_token and anon_token is not None:
         set_anon_cookie(response, anon_token)
 

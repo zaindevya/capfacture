@@ -51,6 +51,14 @@ class Settings(BaseSettings):
     stripe_success_url: str = ""
     stripe_cancel_url: str = ""
     cabinet_pass_expiry: str = "2027-10-31T23:59:59Z"
+    # In-memory sliding-window rate limits (per API process; Caddy is the single trusted proxy).
+    rate_limit_enabled: bool = True
+    rate_limit_window_seconds: int = 15 * 60
+    rate_limit_magic_link_per_ip: int = 5
+    rate_limit_magic_link_per_email: int = 3
+    rate_limit_pdf_audit_per_ip: int = 3
+    rate_limit_pdf_audit_window_seconds: int = 3600
+    rate_limit_upload_per_ip: int = 20
 
     @model_validator(mode="after")
     def _reject_insecure_production_config(self) -> "Settings":
@@ -66,6 +74,27 @@ class Settings(BaseSettings):
                 raise ValueError("JWT_SECRET doit être un secret robuste (32+ caractères).")
             if not self.cookie_secure:
                 raise ValueError("COOKIE_SECURE doit être activé en production.")
+            if self.llm_provider == "mock":
+                raise ValueError(
+                    "LLM_PROVIDER=mock est interdit en production (utiliser vertex_eu)."
+                )
+            if self.llm_provider == "vertex_eu" and not self.gcp_project_id.strip():
+                raise ValueError(
+                    "GCP_PROJECT_ID est requis en production avec LLM_PROVIDER=vertex_eu."
+                )
+            if (
+                self.s3_access_key == "minioadmin"
+                or self.s3_secret_key == "minioadmin_dev_password"
+                or "localhost" in self.s3_endpoint_url
+            ):
+                raise ValueError(
+                    "Les identifiants ou l'endpoint S3 de développement (MinIO/localhost) "
+                    "sont interdits en production."
+                )
+            if not self.stripe_secret_key.strip() or not self.stripe_webhook_secret.strip():
+                raise ValueError(
+                    "STRIPE_SECRET_KEY et STRIPE_WEBHOOK_SECRET sont requis en production."
+                )
         return self
 
     @property

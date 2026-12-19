@@ -185,7 +185,7 @@ class FacturXInvoiceRequest(BaseModel):
     )
     seller: SellerParty
     buyer: BuyerParty
-    lines: list[InvoiceLineItem] = Field(..., min_length=1)
+    lines: list[InvoiceLineItem] = Field(..., min_length=1, max_length=500)
 
     @field_validator("invoice_number", mode="before")
     @classmethod
@@ -292,6 +292,10 @@ def _translate_pydantic_error(err_type: str, msg: str) -> str:
         return "Champ obligatoire manquant."
     if err_type in {"string_too_short", "too_short"}:
         return "Ce champ ne peut pas être vide."
+    if err_type == "too_long":
+        return "Trop d'éléments : la facture est limitée à 500 lignes."
+    if err_type == "string_too_long":
+        return "Ce champ dépasse la longueur maximale autorisée."
     if err_type == "value_error":
         cleaned = msg.removeprefix("Value error, ").strip()
         return cleaned

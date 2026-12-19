@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.core.logging import log_event
+from app.core.rate_limit import limit_uploads_per_ip
 from app.core.security import (
     AuthContext,
     create_signed_anon_token,
@@ -29,7 +30,11 @@ from app.modules.facturx.generator import generate_facturx_pdf
 from app.modules.facturx.schemas import FacturXInvoiceRequest, format_pydantic_errors_fr
 from app.modules.facturx.validator import FacturXInputError, validate_facturx_bytes
 
-router = APIRouter(prefix="/api/v1/facturx", tags=["facturx"])
+router = APIRouter(
+    prefix="/api/v1/facturx",
+    tags=["facturx"],
+    dependencies=[Depends(limit_uploads_per_ip("facturx"))],
+)
 
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 

@@ -16,7 +16,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
-from app.api.v1.jobs import get_enqueue_fn
+from app.api.v1.jobs import get_enqueue_fn, get_session_factory
 from app.config import settings
 from app.core.security import ANON_COOKIE_NAME, create_signed_anon_token
 from app.db.models import CleanRow, Job
@@ -70,6 +70,7 @@ async def test_full_m1_m2_lifecycle_and_purge(
             yield session
 
     app.dependency_overrides[get_db] = override_get_db
+    app.dependency_overrides[get_session_factory] = lambda: db_session_factory
     app.dependency_overrides[get_enqueue_fn] = lambda: fake_enqueue
 
     try:

@@ -58,6 +58,10 @@ class _FakeAsyncSession:
         elif isinstance(instance, Workspace):
             self.workspaces[instance.id] = instance
 
+    async def delete(self, instance: Any) -> None:
+        if isinstance(instance, StripeEvent):
+            self.stripe_events.pop(instance.event_id, None)
+
     async def flush(self) -> None:
         return None
 

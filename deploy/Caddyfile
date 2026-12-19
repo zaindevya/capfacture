@@ -1,14 +1,24 @@
 {$APP_DOMAIN:localhost} {
 	encode gzip zstd
 
+	# Reject oversized bodies at the edge (app caps: CSV 20 Mo, PDF 10 Mo + multipart overhead).
+	request_body {
+		max_size 30MB
+	}
+
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "DENY"
 		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
 	}
 
 	handle /api/* {
+		# Caddy overwrites X-Forwarded-For with the real client IP (no trusted_proxies configured);
+		# the API rate limiter relies on this, so never put another proxy/CDN in front without
+		# configuring `trusted_proxies` here.
 		reverse_proxy backend:8000 {
 			flush_interval -1
 		}

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
 import stripe
@@ -22,6 +22,25 @@ def parse_cabinet_pass_expiry(raw: str) -> datetime:
     if dt.tzinfo is None:
         return dt.replace(tzinfo=UTC)
     return dt.astimezone(UTC)
+
+
+CABINET_PASS_MIN_VALIDITY = timedelta(days=30)
+
+
+def is_cabinet_pass_sellable(raw: str, now: datetime | None = None) -> bool:
+    """Return False once the fixed pass end date is less than 30 days away (fail-closed)."""
+    current = now or datetime.now(UTC)
+    return parse_cabinet_pass_expiry(raw) >= current + CABINET_PASS_MIN_VALIDITY
+
+
+def resolve_cabinet_pass_expiry(raw: str, now: datetime | None = None) -> datetime:
+    """Return the configured pass end date, never earlier than ``now + 30 days``.
+
+    Protects a customer who already paid (webhook) from receiving an instantly-expired pass
+    when ``CABINET_PASS_EXPIRY`` is stale.
+    """
+    current = now or datetime.now(UTC)
+    return max(parse_cabinet_pass_expiry(raw), current + CABINET_PASS_MIN_VALIDITY)
 
 
 def build_checkout_urls(

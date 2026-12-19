@@ -24,6 +24,23 @@ def test_regular_values_are_untouched() -> None:
     assert _neutralize_formula("ACME SAS") == "ACME SAS"
 
 
+def valid_production_kwargs() -> dict[str, object]:
+    """Minimal fully valid production configuration (shared with the fail-closed tests)."""
+    return {
+        "app_env": "production",
+        "cookie_secure": True,
+        "anon_session_secret": "x" * 40,
+        "jwt_secret": "y" * 40,
+        "llm_provider": "vertex_eu",
+        "gcp_project_id": "capfacture-eu",
+        "s3_endpoint_url": "https://s3.fr-par.scw.cloud",
+        "s3_access_key": "SCWXXXXXXXXXXXXXXXXX",
+        "s3_secret_key": "s" * 36,
+        "stripe_secret_key": "sk_live_x",
+        "stripe_webhook_secret": "whsec_x",
+    }
+
+
 @pytest.mark.swe("SWE-SEC-002")
 def test_production_rejects_default_secret() -> None:
     """Production refuses to start with the placeholder session secret."""
@@ -41,12 +58,7 @@ def test_production_rejects_default_jwt_secret() -> None:
 @pytest.mark.swe("SWE-SEC-002")
 def test_production_accepts_strong_config() -> None:
     """Production starts with strong secrets and secure cookies."""
-    cfg = Settings(
-        app_env="production",
-        cookie_secure=True,
-        anon_session_secret="x" * 40,
-        jwt_secret="y" * 40,
-    )
+    cfg = Settings(**valid_production_kwargs())
     assert cfg.app_env == "production"
 
 
