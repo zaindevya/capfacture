@@ -7,6 +7,7 @@ import {
   AlertCircle,
   Building2,
   CheckCircle2,
+  FileText,
   FolderPlus,
   ImagePlus,
   Loader2,
@@ -27,6 +28,7 @@ import {
   listClientFolders,
   logoutAuth,
   uploadCsvJob,
+  uploadPdfAuditJob,
   uploadWorkspaceLogo,
 } from "@/lib/api";
 
@@ -116,6 +118,18 @@ export default function CabinetDashboardPage() {
       router.push(`/jobs/${job_id}`);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Impossible d'importer ce fichier.");
+      setUploadingFolderId(null);
+    }
+  }
+
+  async function handleFolderPdfUpload(folderId: string, file: File) {
+    setError(null);
+    setUploadingFolderId(folderId);
+    try {
+      const { job_id } = await uploadPdfAuditJob(file, folderId);
+      router.push(`/audit-facture/${job_id}`);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Impossible d'importer ce fichier PDF.");
       setUploadingFolderId(null);
     }
   }
@@ -298,6 +312,7 @@ export default function CabinetDashboardPage() {
             ) : (
               folders.map((folder) => {
                 const inputId = `folder-csv-${folder.id}`;
+                const pdfInputId = `folder-pdf-${folder.id}`;
                 const isUploadingThis = uploadingFolderId === folder.id;
                 return (
                   <Card key={folder.id}>
@@ -308,7 +323,7 @@ export default function CabinetDashboardPage() {
                           {folder.siren ? `SIREN ${folder.siren}` : "SIREN non renseigné"}
                         </CardDescription>
                       </div>
-                      <div>
+                      <div className="flex flex-wrap items-center gap-2">
                         <input
                           id={inputId}
                           type="file"
@@ -328,7 +343,26 @@ export default function CabinetDashboardPage() {
                             ) : (
                               <Upload className="h-4 w-4" aria-hidden="true" />
                             )}
-                            Analyser un fichier
+                            Fichier clients
+                          </label>
+                        </Button>
+
+                        <input
+                          id={pdfInputId}
+                          type="file"
+                          accept=".pdf,application/pdf"
+                          className="sr-only"
+                          disabled={isUploadingThis}
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (file) void handleFolderPdfUpload(folder.id, file);
+                            e.target.value = "";
+                          }}
+                        />
+                        <Button asChild variant="outline" size="sm" disabled={isUploadingThis}>
+                          <label htmlFor={pdfInputId} className="cursor-pointer">
+                            <FileText className="h-4 w-4" aria-hidden="true" />
+                            Auditer une facture PDF
                           </label>
                         </Button>
                       </div>
@@ -339,22 +373,29 @@ export default function CabinetDashboardPage() {
                           Analyses récentes (conservées 24h)
                         </p>
                         <ul className="space-y-1.5 text-sm">
-                          {folder.jobs.map((job) => (
-                            <li key={job.id} className="flex items-center justify-between">
-                              <Link
-                                href={`/jobs/${job.id}`}
-                                className="font-medium text-blue-700 hover:underline"
-                              >
-                                {job.total_rows} lignes — {job.status}
-                              </Link>
-                              <span className="text-xs text-slate-500">
-                                {new Date(job.created_at).toLocaleTimeString("fr-FR", {
-                                  hour: "2-digit",
-                                  minute: "2-digit",
-                                })}
-                              </span>
-                            </li>
-                          ))}
+                          {folder.jobs.map((job) => {
+                            const isPdf = job.job_type === "PDF_AUDIT";
+                            const href = isPdf ? `/audit-facture/${job.id}` : `/jobs/${job.id}`;
+                            const label = isPdf
+                              ? `Audit PDF (${job.total_rows} page${job.total_rows > 1 ? "s" : ""}) — ${job.status}`
+                              : `${job.total_rows} lignes — ${job.status}`;
+                            return (
+                              <li key={job.id} className="flex items-center justify-between">
+                                <Link
+                                  href={href}
+                                  className="font-medium text-blue-700 hover:underline"
+                                >
+                                  {label}
+                                </Link>
+                                <span className="text-xs text-slate-500">
+                                  {new Date(job.created_at).toLocaleTimeString("fr-FR", {
+                                    hour: "2-digit",
+                                    minute: "2-digit",
+                                  })}
+                                </span>
+                              </li>
+                            );
+                          })}
                         </ul>
                       </CardContent>
                     )}

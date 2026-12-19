@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <title>Rapport d'audit de conformité — Facture PDF</title>
+  <style>
+    @page {
+      size: A4;
+      margin: 18mm 16mm 22mm 16mm;
+      @bottom-center {
+        content: "Solution Compatible de pré-contrôle — Ne constitue pas une Plateforme Agréée (PA) — Page " counter(page) " / " counter(pages);
+        font-family: "DejaVu Sans", Arial, sans-serif;
+        font-size: 8pt;
+        color: #64748b;
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: "DejaVu Sans", Arial, sans-serif;
+      font-size: 9.5pt;
+      line-height: 1.45;
+      color: #0f172a;
+      margin: 0;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 2px solid #1e3a8a;
+      padding-bottom: 12px;
+      margin-bottom: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-logo {
+      max-height: 44px;
+      max-width: 140px;
+      object-fit: contain;
+    }
+
+    .brand-name {
+      font-size: 14pt;
+      font-weight: 700;
+      color: #0f172a;
+    }
+
+    .brand-sub {
+      font-size: 8.5pt;
+      color: #475569;
+    }
+
+    .meta {
+      text-align: right;
+      font-size: 8.5pt;
+      color: #475569;
+    }
+
+    .summary-band {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 12px 16px;
+      margin-bottom: 18px;
+    }
+
+    .score-box {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+    }
+
+    .score-value {
+      font-size: 22pt;
+      font-weight: 700;
+      color: #1e3a8a;
+    }
+
+    .score-label {
+      font-size: 9.5pt;
+      color: #475569;
+    }
+
+    .counts {
+      display: flex;
+      gap: 14px;
+      font-size: 9pt;
+    }
+
+    .count-green { color: #166534; font-weight: 700; }
+    .count-amber { color: #92400e; font-weight: 700; }
+    .count-red { color: #991b1b; font-weight: 700; }
+
+    h2 {
+      font-size: 11pt;
+      color: #1e293b;
+      border-left: 3px solid #1e3a8a;
+      padding-left: 8px;
+      margin: 16px 0 8px 0;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 14px;
+    }
+
+    th {
+      background: #f1f5f9;
+      color: #334155;
+      font-size: 8pt;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      text-align: left;
+      padding: 7px 8px;
+      border: 1px solid #cbd5e1;
+    }
+
+    td {
+      padding: 7px 8px;
+      border: 1px solid #e2e8f0;
+      vertical-align: top;
+      font-size: 8.5pt;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 10px;
+      font-size: 7.5pt;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .badge-GREEN {
+      background: #dcfce7;
+      color: #166534;
+      border: 1px solid #86efac;
+    }
+
+    .badge-AMBER {
+      background: #fef3c7;
+      color: #92400e;
+      border: 1px solid #fcd34d;
+    }
+
+    .badge-RED {
+      background: #fee2e2;
+      color: #991b1b;
+      border: 1px solid #fca5a5;
+    }
+
+    .legal {
+      font-size: 7.8pt;
+      color: #475569;
+      margin-top: 2px;
+    }
+
+    .disclaimer {
+      margin-top: 18px;
+      padding: 10px 12px;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      font-size: 8pt;
+      color: #475569;
+    }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div class="brand">
+      {% if logo_data_uri %}
+      <img class="brand-logo" src="{{ logo_data_uri }}" alt="Logo cabinet" />
+      {% endif %}
+      <div>
+        <div class="brand-name">{{ cabinet_name or "CapFacture" }}</div>
+        <div class="brand-sub">Audit de conformité — Facture B2B (Réforme 2026–2027)</div>
+      </div>
+    </div>
+    <div class="meta">
+      <div>Réf. analyse : {{ short_job_id }}</div>
+      <div>Date : {{ audit_date_fr }}</div>
+      {% if extraction.invoice_number %}
+      <div>Facture : {{ extraction.invoice_number }}</div>
+      {% endif %}
+    </div>
+  </header>
+
+  <section class="summary-band">
+    <div class="score-box">
+      <span class="score-value">{{ evaluation.overall_score }}/100</span>
+      <span class="score-label">Indice de préparation</span>
+    </div>
+    <div class="counts">
+      <span class="count-green">{{ evaluation.green_count }} Conforme(s)</span>
+      <span class="count-amber">{{ evaluation.amber_count }} À vérifier</span>
+      <span class="count-red">{{ evaluation.red_count }} Non conforme(s)</span>
+    </div>
+  </section>
+
+  <h2>4 nouvelles mentions — Réforme 1er septembre 2027 (Art. 242 nonies A CGI)</h2>
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 24%;">Critère</th>
+        <th style="width: 13%;">Statut</th>
+        <th style="width: 31%;">Constat</th>
+        <th style="width: 32%;">Recommandation</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for rule in rules_2027 %}
+      <tr>
+        <td>
+          <strong>{{ rule.label_fr }}</strong>
+          <div class="legal">{{ rule.legal_basis }}</div>
+        </td>
+        <td>
+          <span class="badge badge-{{ rule.status }}">
+            {% if rule.status == "GREEN" %}Conforme{% elif rule.status == "AMBER" %}À vérifier{% else %}Non conforme{% endif %}
+          </span>
+        </td>
+        <td>{{ rule.explanation_fr }}</td>
+        <td>{{ rule.recommendation_fr }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <h2>Mentions B2B obligatoires (Art. L441-9 C. com. &amp; Art. 242 nonies A CGI)</h2>
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 24%;">Critère</th>
+        <th style="width: 13%;">Statut</th>
+        <th style="width: 31%;">Constat</th>
+        <th style="width: 32%;">Recommandation</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for rule in rules_b2b %}
+      <tr>
+        <td>
+          <strong>{{ rule.label_fr }}</strong>
+          <div class="legal">{{ rule.legal_basis }}</div>
+        </td>
+        <td>
+          <span class="badge badge-{{ rule.status }}">
+            {% if rule.status == "GREEN" %}Conforme{% elif rule.status == "AMBER" %}À vérifier{% else %}Non conforme{% endif %}
+          </span>
+        </td>
+        <td>{{ rule.explanation_fr }}</td>
+        <td>{{ rule.recommendation_fr }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="disclaimer">
+    <strong>Avertissement légal :</strong> Ce rapport est généré par une <em>Solution Compatible</em>
+    de préparation pré-émission. Il ne constitue ni une Plateforme Agréée (PA) ni un avis
+    juridique ou fiscal, et aucune facture n'est transmise à la DGFiP ou au PPF. Les fichiers
+    importés et rapports générés sont automatiquement purgés sous 24 heures (RGPD).
+  </div>
+</body>
+</html>

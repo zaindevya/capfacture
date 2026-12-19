@@ -37,6 +37,13 @@ class Settings(BaseSettings):
     sse_poll_interval_seconds: float = 0.5
     max_upload_bytes: int = 20 * 1024 * 1024
     max_logo_bytes: int = 2 * 1024 * 1024
+    max_pdf_bytes: int = 10 * 1024 * 1024
+    max_pdf_pages: int = 20
+    llm_provider: Literal["vertex_eu", "mock"] = "mock"
+    gcp_project_id: str = ""
+    vertex_location: str = "europe-west9"
+    gemini_model: str = "gemini-2.5-flash"
+    llm_timeout_seconds: float = 30.0
 
     @model_validator(mode="after")
     def _reject_insecure_production_config(self) -> "Settings":

@@ -101,6 +101,7 @@ async def list_folders(
         jobs_by_folder.setdefault(fid, []).append(
             {
                 "id": str(job.id),
+                "job_type": job.job_type,
                 "status": job.status,
                 "total_rows": job.total_rows,
                 "created_at": job.created_at.isoformat(),

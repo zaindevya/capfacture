@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.v1.audits import router as audits_router
 from app.api.v1.auth import router as auth_router
 from app.api.v1.cabinet import router as cabinet_router
 from app.api.v1.jobs import router as jobs_router
@@ -39,6 +40,7 @@ async def add_security_headers(
     return response
 
 
+app.include_router(audits_router)
 app.include_router(auth_router)
 app.include_router(cabinet_router)
 app.include_router(jobs_router)

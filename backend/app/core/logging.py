@@ -29,6 +29,10 @@ _ALLOWED_FIELDS = frozenset(
         "matched",
         "unmatched",
         "error_type",
+        "page_count",
+        "overall_score",
+        "workspace_id",
+        "folder_id",
     }
 )
 

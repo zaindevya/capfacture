@@ -256,6 +256,7 @@ export interface AuthMeResponse {
 
 export interface FolderJobSummary {
   id: string;
+  job_type?: "CSV_CLEAN" | "PDF_AUDIT" | "FACTURX_GEN" | "FACTURX_VAL";
   status: JobStatus;
   total_rows: number;
   created_at: string;
@@ -382,4 +383,118 @@ export async function uploadWorkspaceLogo(
     throw new ApiError(res.status, msg);
   }
   return (await res.json()) as { has_logo: boolean; message: string };
+}
+
+export type AuditRuleStatus = "GREEN" | "AMBER" | "RED";
+export type AuditRuleCategory = "MENTIONS_2027" | "MENTIONS_B2B";
+
+export interface AuditRuleResult {
+  rule_id: string;
+  category: AuditRuleCategory;
+  label_fr: string;
+  legal_basis: string;
+  status: AuditRuleStatus;
+  explanation_fr: string;
+  recommendation_fr: string;
+}
+
+export interface AuditRuleEvaluation {
+  overall_score: number;
+  green_count: number;
+  amber_count: number;
+  red_count: number;
+  rules: AuditRuleResult[];
+}
+
+export interface PdfAuditResponse {
+  job_id: string;
+  client_folder_id: string | null;
+  status: JobStatus;
+  progress_pct: number;
+  overall_score: number | null;
+  summary_stats: {
+    page_count?: number;
+    overall_score?: number;
+    green_count?: number;
+    amber_count?: number;
+    red_count?: number;
+  };
+  extracted_json: Record<string, unknown> | null;
+  rule_results: AuditRuleEvaluation | null;
+  report_ready: boolean;
+}
+
+export async function uploadPdfAuditJob(
+  file: File,
+  clientFolderId?: string
+): Promise<{ job_id: string }> {
+  const formData = new FormData();
+  formData.append("file", file);
+  if (clientFolderId) {
+    formData.append("client_folder_id", clientFolderId);
+  }
+
+  const res = await fetch(`${getApiBaseUrl()}/api/v1/jobs/pdf-audit`, {
+    method: "POST",
+    body: formData,
+    credentials: "include",
+  });
+
+  if (!res.ok) {
+    const msg = await parseErrorDetail(
+      res,
+      "Impossible d'importer ce PDF. Vérifiez le format (.pdf), la taille (10 Mo max) et le nombre de pages (20 max)."
+    );
+    throw new ApiError(res.status, msg);
+  }
+
+  return (await res.json()) as { job_id: string };
+}
+
+export async function getPdfAudit(jobId: string): Promise<PdfAuditResponse> {
+  const res = await fetch(`${getApiBaseUrl()}/api/v1/jobs/${jobId}/audit`, {
+    method: "GET",
+    credentials: "include",
+    cache: "no-store",
+  });
+
+  if (!res.ok) {
+    const msg = await parseErrorDetail(
+      res,
+      "Impossible de charger les résultats de cet audit PDF."
+    );
+    throw new ApiError(res.status, msg);
+  }
+
+  return (await res.json()) as PdfAuditResponse;
+}
+
+export async function downloadPdfAuditReport(jobId: string): Promise<void> {
+  const res = await fetch(`${getApiBaseUrl()}/api/v1/jobs/${jobId}/audit/report`, {
+    method: "GET",
+    credentials: "include",
+  });
+
+  if (!res.ok) {
+    const msg = await parseErrorDetail(
+      res,
+      "Impossible de télécharger le rapport PDF."
+    );
+    throw new ApiError(res.status, msg);
+  }
+
+  const blob = await res.blob();
+  const filename = extractFilenameFromHeader(
+    res.headers.get("Content-Disposition"),
+    `audit-facture-${jobId.slice(0, 8)}.pdf`
+  );
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
 }
