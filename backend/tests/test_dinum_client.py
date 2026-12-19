@@ -175,7 +175,7 @@ async def test_sirene_cache_30_day_hit_vs_stale_miss() -> None:
 
 @pytest.mark.swe("SWE-CLN-004")
 async def test_establishment_level_closed_entity() -> None:
-    """Active legal unit with closed establishment (etat_administratif='F') -> CLOSED_ENTITY."""
+    """Active legal unit with closed or missing SIRET establishment flags appropriately."""
     cache = InMemorySireneCache()
     with respx.mock(base_url=settings.dinum_base_url) as mock:
         mock.get("/search").mock(
@@ -207,9 +207,18 @@ async def test_establishment_level_closed_entity() -> None:
         )
         async with httpx.AsyncClient(base_url=settings.dinum_base_url) as http:
             client = DinumClient(cache=cache, http_client=http)
-            res = await client.enrich_direct(siren="732829320", siret="73282932000082")
+            closed_etab = await client.enrich_direct(siren="732829320", siret="73282932000082")
+            missing_etab = await client.enrich_direct(
+                siren="732829320",
+                siret="73282932099999",
+                raw_name="CLIENT SA",
+                raw_address="1 RUE INCONNUE",
+            )
 
-    assert res.status == "CLOSED_ENTITY"
+    assert closed_etab.status == "ESTABLISHMENT_CLOSED"
+    assert missing_etab.status == "ESTABLISHMENT_NOT_FOUND"
+    assert missing_etab.raison_sociale == "CLIENT SA"
+    assert missing_etab.adresse == "1 RUE INCONNUE"
 
 
 @pytest.mark.swe("SWE-CLN-005")
@@ -328,3 +337,93 @@ async def test_non_diffusible_guard_and_empty_results() -> None:
     assert empty.status == "NOT_FOUND_OR_NON_DIFFUSIBLE"
     assert empty.raison_sociale == "SOCIETE CONFIDENTIELLE"
     assert empty.adresse == "8 AVENUE SECRET 69001 LYON"
+
+
+@pytest.mark.swe("SWE-CLN-005")
+async def test_approximate_siret_requires_matching_surviving_prefix() -> None:
+    """APPROXIMATE_SIRET rejects candidates not matching surviving_prefix."""
+    cache = InMemorySireneCache()
+    with respx.mock(base_url=settings.dinum_base_url) as mock:
+        mock.get("/search").mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "results": [
+                        {
+                            "siren": "111111119",
+                            "nom_complet": "BOULANGERIE DUPONT",
+                            "etat_administratif": "A",
+                            "statut_diffusion": "O",
+                            "siege": {
+                                "siret": "11111111900011",
+                                "code_postal": "75011",
+                                "adresse": "10 RUE A",
+                                "etat_administratif": "A",
+                            },
+                        }
+                    ]
+                },
+            )
+        )
+        async with httpx.AsyncClient(base_url=settings.dinum_base_url) as http:
+            client = DinumClient(cache=cache, http_client=http)
+            res = await client.fuzzy_match(
+                raw_name="BOULANGERIE DUPONT",
+                postal_code="75011",
+                surviving_prefix="732829",
+            )
+
+    assert res.status == "UNRESOLVED"
+    assert res.matched_siren is None
+
+
+@pytest.mark.swe("SWE-CLN-005")
+async def test_fuzzy_match_ambiguity_margin_returns_ambiguous_match() -> None:
+    """Two distinct SIREN candidates within < 0.05 score gap return AMBIGUOUS_MATCH."""
+    cache = InMemorySireneCache()
+    with respx.mock(base_url=settings.dinum_base_url) as mock:
+        mock.get("/search").mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "results": [
+                        {
+                            "siren": "732829320",
+                            "nom_complet": "BOULANGERIE DUPONT",
+                            "etat_administratif": "A",
+                            "statut_diffusion": "O",
+                            "siege": {
+                                "siret": "73282932000074",
+                                "code_postal": "75011",
+                                "adresse": "10 RUE A",
+                                "etat_administratif": "A",
+                            },
+                        },
+                        {
+                            "siren": "552032534",
+                            "nom_complet": "BOULANGERIE DUPONT",
+                            "etat_administratif": "A",
+                            "statut_diffusion": "O",
+                            "siege": {
+                                "siret": "55203253400011",
+                                "code_postal": "75011",
+                                "adresse": "20 RUE B",
+                                "etat_administratif": "A",
+                            },
+                        },
+                    ]
+                },
+            )
+        )
+        async with httpx.AsyncClient(base_url=settings.dinum_base_url) as http:
+            client = DinumClient(cache=cache, http_client=http)
+            res = await client.fuzzy_match(
+                raw_name="BOULANGERIE DUPONT",
+                postal_code="75011",
+                raw_address="5 RUE CLIENT",
+            )
+
+    assert res.status == "AMBIGUOUS_MATCH"
+    assert res.matched_siren is None
+    assert res.raison_sociale == "BOULANGERIE DUPONT"
+    assert res.adresse == "5 RUE CLIENT"

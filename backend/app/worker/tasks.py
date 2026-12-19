@@ -44,6 +44,10 @@ def _is_enriched(row: CleanRow) -> bool:
     return bool((row.enriched_data or {}).get("dinum_enriched"))
 
 
+def _needs_dinum_lookup(row: CleanRow) -> bool:
+    return not _is_enriched(row) and row.status != "SIREN_SIRET_MISMATCH"
+
+
 async def _reload_job_for_update(session: AsyncSession, job_id: uuid.UUID) -> Job:
     """Re-read the job from PostgreSQL under a row lock (fresh ``is_unlocked``, no stale ORM state).
 
@@ -83,6 +87,8 @@ def _apply_dinum_result(row: CleanRow, res: DinumEnrichmentResult) -> bool:
         new_enriched["tva_intra"] = None
         new_enriched["tva_valid"] = None
         new_enriched["tva_computed"] = False
+        new_enriched["tva_source"] = None
+        new_enriched["tva_status"] = None
     elif (
         not new_enriched.get("tva_computed")
         and isinstance(new_enriched.get("tva_intra"), str)
@@ -91,6 +97,7 @@ def _apply_dinum_result(row: CleanRow, res: DinumEnrichmentResult) -> bool:
         and new_enriched["tva_intra"][4:] != res.matched_siren
     ):
         new_enriched["tva_valid"] = False
+        new_enriched["tva_status"] = "SIREN_MISMATCH"
         flags = list(new_enriched.get("flags") or [])
         if "TVA_SIREN_MISMATCH" not in flags:
             flags.append("TVA_SIREN_MISMATCH")
@@ -103,8 +110,10 @@ def _apply_dinum_result(row: CleanRow, res: DinumEnrichmentResult) -> bool:
         and res.status in {"VALID", "FUZZY_MATCH"}
     ):
         new_enriched["tva_intra"] = compute_french_tva(res.matched_siren)
-        new_enriched["tva_valid"] = True
+        new_enriched["tva_valid"] = None
         new_enriched["tva_computed"] = True
+        new_enriched["tva_source"] = "CALCULATED"
+        new_enriched["tva_status"] = "CALCULATED_THEORETICAL"
 
     row.enriched_data = new_enriched
     return True
@@ -174,7 +183,7 @@ async def run_enrich_csv_job(
                 .order_by(CleanRow.row_index)
             )
             all_rows = list((await session.execute(stmt)).scalars().all())
-            already_done = sum(1 for r in all_rows if _is_enriched(r))
+            already_done = sum(1 for r in all_rows if not _needs_dinum_lookup(r))
             attempted: set[int] = set()
 
             while True:
@@ -183,7 +192,7 @@ async def run_enrich_csv_job(
                     r
                     for r in all_rows
                     if r.row_index not in attempted
-                    and not _is_enriched(r)
+                    and _needs_dinum_lookup(r)
                     and (unlocked or r.row_index < settings.free_preview_limit)
                 ]
                 total_to_process = len(target_rows)
@@ -203,7 +212,7 @@ async def run_enrich_csv_job(
                 # Re-read is_unlocked from PostgreSQL under a row lock right before finalizing.
                 job = await _reload_job_for_update(session, parsed_job_id)
                 has_pending = any(
-                    r.row_index not in attempted and not _is_enriched(r) for r in all_rows
+                    r.row_index not in attempted and _needs_dinum_lookup(r) for r in all_rows
                 )
                 if job.is_unlocked and has_pending:
                     await session.commit()  # release the row lock, then process rows 15..N

@@ -15,6 +15,11 @@ FRENCH_TVA_RE = re.compile(r"^FR[0-9A-HJ-NP-Z]{2}\d{9}$")
 _TRAILING_DOT_ZERO_RE = re.compile(r"^(\d+)[.,]0+$")
 _WHITESPACE_HYPHEN_RE = re.compile(r"[\s\-\u00a0]+")
 
+TVA_THEORETICAL_NOTE_FR = (
+    "TVA théorique calculée depuis le SIREN "
+    "(non applicable en cas de franchise en base de TVA ou entité non assujettie)"
+)
+
 
 @dataclass(frozen=True, slots=True)
 class SanitizedIdentifier:
@@ -37,8 +42,12 @@ class RowValidationResult:
     tva_intra: str | None = None
     siren_valid: bool = False
     siret_valid: bool = False
-    tva_valid: bool = False
+    tva_valid: bool | None = None
     tva_computed: bool = False
+    tva_source: Literal["USER", "CALCULATED"] | None = None
+    tva_status: (
+        Literal["USER_VALID", "CALCULATED_THEORETICAL", "INVALID", "SIREN_MISMATCH"] | None
+    ) = None
     route_to_fuzzy: bool = False
     surviving_prefix: str | None = None
     flags: list[str] = field(default_factory=list)
@@ -83,16 +92,15 @@ def sanitize_identifier(
             route_to_fuzzy=True,
         )
 
-    # Strip trailing ".0" or ",0" float artifacts BEFORE removing dots
+    # Strip trailing ".0" or ",0" float artifacts ONLY; never strip non-zero decimals
     dot_zero_match = _TRAILING_DOT_ZERO_RE.match(compact)
     if dot_zero_match:
         compact = dot_zero_match.group(1)
 
-    digits_only = compact.replace(".", "")
-    if digits_only.isdigit() and 1 <= len(digits_only) <= expected_length:
-        return SanitizedIdentifier(raw=value, normalized=digits_only.zfill(expected_length))
+    if compact.isdigit() and 1 <= len(compact) <= expected_length:
+        return SanitizedIdentifier(raw=value, normalized=compact.zfill(expected_length))
 
-    return SanitizedIdentifier(raw=value, normalized=digits_only)
+    return SanitizedIdentifier(raw=value, normalized=compact)
 
 
 def sanitize_siren(value: str | None) -> SanitizedIdentifier:
@@ -208,19 +216,51 @@ def validate_row(
         result.siren = derived_siren
         result.siren_valid = validate_siren(derived_siren)
 
+    # Cross-check explicit SIREN vs. SIRET prefix when both are non-approximate
+    if (
+        sanitized_siren.normalized is not None
+        and sanitized_siret.normalized is not None
+        and not sanitized_siren.is_approximate
+        and not sanitized_siret.is_approximate
+        and result.siren is not None
+        and result.siret is not None
+        and len(result.siren) == 9
+        and result.siren.isdigit()
+        and len(result.siret) == 14
+        and result.siret.isdigit()
+        and result.siret[:9] != result.siren
+    ):
+        result.flags.append("SIREN_SIRET_MISMATCH")
+
+    has_siren_siret_mismatch = "SIREN_SIRET_MISMATCH" in result.flags
+
     # TVA validation or offline computation
     if tva is not None and tva.strip():
         cleaned_tva = _WHITESPACE_HYPHEN_RE.sub("", tva.strip()).upper()
         result.tva_intra = cleaned_tva
-        result.tva_valid = validate_french_tva(cleaned_tva)
-        if not result.tva_valid:
-            result.flags.append("INVALID_TVA")
-        elif result.siren_valid and result.siren is not None and cleaned_tva[4:] != result.siren:
+        result.tva_source = "USER"
+        is_syntax_valid = validate_french_tva(cleaned_tva)
+        if not is_syntax_valid:
             result.tva_valid = False
+            result.tva_status = "INVALID"
+            result.flags.append("INVALID_TVA")
+        elif (
+            not has_siren_siret_mismatch
+            and result.siren_valid
+            and result.siren is not None
+            and cleaned_tva[4:] != result.siren
+        ):
+            result.tva_valid = False
+            result.tva_status = "SIREN_MISMATCH"
             result.flags.append("TVA_SIREN_MISMATCH")
-    elif result.siren_valid and result.siren is not None:
+        else:
+            result.tva_valid = True
+            result.tva_status = "USER_VALID"
+    elif not has_siren_siret_mismatch and result.siren_valid and result.siren is not None:
         result.tva_intra = compute_french_tva(result.siren)
-        result.tva_valid = True
+        result.tva_valid = None
         result.tva_computed = True
+        result.tva_source = "CALCULATED"
+        result.tva_status = "CALCULATED_THEORETICAL"
 
     return result

@@ -102,6 +102,7 @@ def test_generate_facturx_pdf_and_roundtrip_validate() -> None:
     assert result.stages.xsd.status == "PASSED"
     assert result.stages.schematron.status == "PASSED"
     assert result.errors == []
+    assert result.warnings == []
 
 
 @pytest.mark.swe("SWE-FTX-001")
@@ -273,3 +274,114 @@ async def test_api_validate_facturx_endpoints() -> None:
             assert "Format non pris en charge" in txt_resp.json()["detail"]
     finally:
         app.dependency_overrides.clear()
+
+
+@pytest.mark.swe("SWE-FTX-002")
+def test_validate_rejects_xxe_doctype_and_entity_xml() -> None:
+    """XML containing <!DOCTYPE or <!ENTITY is rejected up front with XML_DOCTYPE_FORBIDDEN."""
+    xxe_xml = (
+        b'<?xml version="1.0" encoding="UTF-8"?>\n'
+        b'<!DOCTYPE foo [<!ENTITY xxe SYSTEM "file:///etc/passwd">]>\n'
+        b"<rsm:CrossIndustryInvoice "
+        b'xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100">'
+        b"</rsm:CrossIndustryInvoice>"
+    )
+    result = validate_facturx_bytes(xxe_xml, "xxe.xml")
+    assert result.valid is False
+    assert result.stages.xsd.status == "FAILED"
+    assert result.stages.schematron.status == "SKIPPED"
+    assert any(err.rule_id == "XML_DOCTYPE_FORBIDDEN" for err in result.errors)
+
+
+@pytest.mark.swe("SWE-FTX-002")
+def test_validate_profile_aware_xsd_minimum_xml() -> None:
+    """MINIMUM profile CII XML validates against its own XSD without false EN 16931 failure."""
+    minimum_xml = b"""<?xml version="1.0" encoding="UTF-8"?>
+<rsm:CrossIndustryInvoice
+    xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100"
+    xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100"
+    xmlns:udt="urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100">
+  <rsm:ExchangedDocumentContext>
+    <ram:GuidelineSpecifiedDocumentContextParameter>
+      <ram:ID>urn:factur-x.eu:1p0:minimum</ram:ID>
+    </ram:GuidelineSpecifiedDocumentContextParameter>
+  </rsm:ExchangedDocumentContext>
+  <rsm:ExchangedDocument>
+    <ram:ID>MIN-2026-001</ram:ID>
+    <ram:TypeCode>380</ram:TypeCode>
+    <ram:IssueDateTime>
+      <udt:DateTimeString format="102">20261219</udt:DateTimeString>
+    </ram:IssueDateTime>
+  </rsm:ExchangedDocument>
+  <rsm:SupplyChainTradeTransaction>
+    <ram:ApplicableHeaderTradeAgreement>
+      <ram:SellerTradeParty>
+        <ram:Name>CapConseil</ram:Name>
+        <ram:PostalTradeAddress>
+          <ram:CountryID>FR</ram:CountryID>
+        </ram:PostalTradeAddress>
+      </ram:SellerTradeParty>
+      <ram:BuyerTradeParty>
+        <ram:Name>Client Test</ram:Name>
+      </ram:BuyerTradeParty>
+    </ram:ApplicableHeaderTradeAgreement>
+    <ram:ApplicableHeaderTradeDelivery/>
+    <ram:ApplicableHeaderTradeSettlement>
+      <ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode>
+      <ram:SpecifiedTradeSettlementHeaderMonetarySummation>
+        <ram:TaxBasisTotalAmount>100.00</ram:TaxBasisTotalAmount>
+        <ram:TaxTotalAmount currencyID="EUR">20.00</ram:TaxTotalAmount>
+        <ram:GrandTotalAmount>120.00</ram:GrandTotalAmount>
+        <ram:DuePayableAmount>120.00</ram:DuePayableAmount>
+      </ram:SpecifiedTradeSettlementHeaderMonetarySummation>
+    </ram:ApplicableHeaderTradeSettlement>
+  </rsm:SupplyChainTradeTransaction>
+</rsm:CrossIndustryInvoice>"""
+    result = validate_facturx_bytes(minimum_xml, "minimum.xml")
+    assert result.profile_detected == "MINIMUM"
+    assert result.stages.xsd.status == "PASSED"
+
+
+@pytest.mark.swe("SWE-FTX-002")
+def test_validate_rejects_pdf_without_pdfa3_xmp_metadata() -> None:
+    """A plain PDF with embedded factur-x.xml but no PDF/A-3 XMP fails Stage 1."""
+    req = FacturXInvoiceRequest.model_validate(_sample_invoice_payload())
+    xml_bytes = build_cii_xml(req)
+
+    doc = fitz.open()
+    page = doc.new_page()
+    page.insert_text((72, 72), "PDF non PDF/A-3", fontsize=11)
+    doc.embfile_add("factur-x.xml", xml_bytes)
+    non_pdfa3_bytes = doc.tobytes()
+
+    result = validate_facturx_bytes(non_pdfa3_bytes, "non-pdfa3.pdf")
+    assert result.valid is False
+    assert result.stages.container.status == "FAILED"
+    assert result.stages.xsd.status == "SKIPPED"
+    assert result.stages.schematron.status == "SKIPPED"
+    assert any(err.rule_id == "MISSING_PDFA3_METADATA" for err in result.errors)
+
+
+@pytest.mark.swe("SWE-FTX-002")
+def test_validate_reuses_cached_saxon_executable_threadsafe() -> None:
+    """Concurrent validations reuse the single cached Saxon processor and executable."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    import app.modules.facturx.validator as fx_val
+
+    req = FacturXInvoiceRequest.model_validate(_sample_invoice_payload())
+    xml_bytes = build_cii_xml(req)
+
+    # Warm up cache
+    first = validate_facturx_bytes(xml_bytes, "warmup.xml")
+    assert first.valid is True
+    cached_proc = fx_val._SAXON_PROCESSOR
+    cached_exe = fx_val._SAXON_EXECUTABLE
+    assert cached_proc is not None and cached_exe is not None
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(lambda _: validate_facturx_bytes(xml_bytes, "c.xml"), range(6)))
+
+    assert all(r.valid is True for r in results)
+    assert fx_val._SAXON_PROCESSOR is cached_proc
+    assert fx_val._SAXON_EXECUTABLE is cached_exe

@@ -22,6 +22,7 @@ from app.modules.cleaner.sniffer import (
 from app.modules.cleaner.validators import (
     LA_POSTE_HEAD_OFFICE_SIRET,
     LA_POSTE_SIREN,
+    TVA_THEORETICAL_NOTE_FR,
     RowValidationResult,
     SanitizedIdentifier,
     compute_french_tva,
@@ -39,10 +40,12 @@ from app.modules.cleaner.validators import (
 __all__ = [
     "LA_POSTE_HEAD_OFFICE_SIRET",
     "LA_POSTE_SIREN",
+    "TVA_THEORETICAL_NOTE_FR",
     "MAX_BYTES_PER_CHUNK",
     "MAX_FILE_SIZE_BYTES",
     "MAX_LINES_PER_CHUNK",
     "SUPPORTED_EXTENSIONS",
+    "TVA_THEORETICAL_NOTE_FR",
     "AnnuaireChunk",
     "ColumnMapping",
     "EmptyAnnuaireExportError",

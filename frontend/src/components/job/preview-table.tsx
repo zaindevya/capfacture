@@ -27,6 +27,9 @@ interface PreviewTableProps {
 
 type FilterTab = "all" | "valid" | "review" | "closed";
 
+const TVA_THEORETICAL_NOTE_FR =
+  "TVA théorique calculée depuis le SIREN (non applicable en cas de franchise en base de TVA ou entité non assujettie)";
+
 function extractRawIdentifier(raw: Record<string, unknown>): string {
   for (const [k, v] of Object.entries(raw)) {
     const lower = k.toLowerCase();
@@ -44,6 +47,20 @@ export function PreviewTable({ rows, totalRows, isUnlocked }: PreviewTableProps)
     if (tab === "all") return rows;
     return rows.filter((row) => getRowStatusPresentation(row.status).category === tab);
   }, [rows, tab]);
+
+  const hasTheoreticalTva = useMemo(
+    () =>
+      filteredRows.some(
+        (row) =>
+          Boolean(row.enriched_data?.tva_intra) &&
+          Boolean(
+            row.enriched_data?.tva_computed ||
+              row.enriched_data?.tva_status === "CALCULATED_THEORETICAL" ||
+              row.enriched_data?.tva_source === "CALCULATED"
+          )
+      ),
+    [filteredRows]
+  );
 
   return (
     <Card>
@@ -110,6 +127,11 @@ export function PreviewTable({ rows, totalRows, isUnlocked }: PreviewTableProps)
                 const hasInvalidTva =
                   flags.includes("INVALID_TVA") ||
                   (Boolean(enriched?.tva_intra) && enriched?.tva_valid === false);
+                const isTheoreticalTva = Boolean(
+                  enriched?.tva_computed ||
+                    enriched?.tva_status === "CALCULATED_THEORETICAL" ||
+                    enriched?.tva_source === "CALCULATED"
+                );
                 const cleanId = isApproxSiret
                   ? row.matched_siren || "SIRET tronqué (Excel)"
                   : enriched?.siret || row.matched_siren || enriched?.siren || "—";
@@ -165,9 +187,13 @@ export function PreviewTable({ rows, totalRows, isUnlocked }: PreviewTableProps)
                               TVA invalide
                             </div>
                           ) : (
-                            enriched.tva_computed && (
-                              <span className="ml-1.5 font-sans text-[11px] font-medium text-blue-700">
-                                (calculée)
+                            isTheoreticalTva && (
+                              <span
+                                title={TVA_THEORETICAL_NOTE_FR}
+                                aria-label={TVA_THEORETICAL_NOTE_FR}
+                                className="ml-1.5 cursor-help font-sans text-[11px] font-medium text-blue-700 underline decoration-dotted underline-offset-2"
+                              >
+                                (théorique)
                               </span>
                             )
                           )}
@@ -198,6 +224,11 @@ export function PreviewTable({ rows, totalRows, isUnlocked }: PreviewTableProps)
             )}
           </TableBody>
         </Table>
+        {hasTheoreticalTva && (
+          <p className="border-t border-slate-100 px-4 py-2.5 text-xs text-slate-600">
+            {TVA_THEORETICAL_NOTE_FR}.
+          </p>
+        )}
       </CardContent>
     </Card>
   );

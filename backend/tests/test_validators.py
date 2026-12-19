@@ -6,6 +6,8 @@ import time
 
 import pytest
 
+from app.modules.cleaner.pipeline import prepare_local_rows
+from app.modules.cleaner.sniffer import ColumnMapping, IngestionResult
 from app.modules.cleaner.validators import (
     compute_french_tva,
     is_scientific_notation,
@@ -82,8 +84,16 @@ def test_french_tva_validation_and_offline_computation() -> None:
     row_res = validate_row(siren="732829320", tva="")
     assert row_res.siren_valid is True
     assert row_res.tva_computed is True
-    assert row_res.tva_valid is True
+    assert row_res.tva_valid is None
+    assert row_res.tva_source == "CALCULATED"
+    assert row_res.tva_status == "CALCULATED_THEORETICAL"
     assert row_res.tva_intra == "FR44732829320"
+
+    user_res = validate_row(siren="732829320", tva="FR44732829320")
+    assert user_res.tva_valid is True
+    assert user_res.tva_computed is False
+    assert user_res.tva_source == "USER"
+    assert user_res.tva_status == "USER_VALID"
 
     other_tva = compute_french_tva("356000000")
     mismatch_res = validate_row(siren="732829320", tva=other_tva)
@@ -106,3 +116,42 @@ def test_sanitize_and_validate_performance() -> None:
         validate_siren("732829320")
     validate_elapsed = time.perf_counter() - t1
     assert validate_elapsed <= 0.05
+
+
+@pytest.mark.swe("SWE-CLN-002")
+def test_decimal_sanitizer_strips_only_trailing_zeros_and_rejects_nonzero_decimal() -> None:
+    """Strip .0/.00 from Excel float-exported integers, but reject non-zero decimals."""
+    assert sanitize_siren("732829320.0").normalized == "732829320"
+    assert sanitize_siren("732829320.00").normalized == "732829320"
+    assert sanitize_siren("55203253.0").normalized == "055203253"
+
+    for raw in ("12345678.9", "12345678,9"):
+        san = sanitize_siren(raw)
+        assert san.normalized != "123456789"
+        row = validate_row(siren=raw)
+        assert row.siren_valid is False
+        assert "INVALID_SIREN" in row.flags
+
+
+@pytest.mark.swe("SWE-CLN-003")
+def test_siren_siret_mismatch_flagged_and_not_auto_trusted() -> None:
+    """Conflicting SIREN and SIRET must flag SIREN_SIRET_MISMATCH without auto-computing TVA."""
+    import polars as pl
+
+    row_res = validate_row(siren="732829320", siret="35600000000048")
+    assert "SIREN_SIRET_MISMATCH" in row_res.flags
+    assert row_res.tva_intra is None
+    assert row_res.tva_computed is False
+
+    ingestion = IngestionResult(
+        dataframe=pl.DataFrame({"siren": ["732829320"], "siret": ["35600000000048"]}),
+        file_format="csv",
+        encoding="utf-8",
+        delimiter=";",
+        row_count=1,
+        column_mapping=ColumnMapping(siren="siren", siret="siret"),
+    )
+    prepared, summary = prepare_local_rows(ingestion)
+    assert prepared[0]["status"] == "SIREN_SIRET_MISMATCH"
+    assert prepared[0]["matched_siren"] is None
+    assert summary["siren_siret_mismatch"] == 1

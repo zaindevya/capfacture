@@ -17,7 +17,11 @@ export type CleanRowStatus =
   | "INVALID_SIRET"
   | "MISSING_SIREN"
   | "UNRESOLVED"
-  | "DINUM_UNAVAILABLE";
+  | "DINUM_UNAVAILABLE"
+  | "SIREN_SIRET_MISMATCH"
+  | "AMBIGUOUS_MATCH"
+  | "ESTABLISHMENT_CLOSED"
+  | "ESTABLISHMENT_NOT_FOUND";
 
 export interface JobProgressEvent {
   progress: number;
@@ -44,6 +48,10 @@ export interface SummaryStats {
   not_found_or_non_diffusible: number;
   unresolved: number;
   dinum_unavailable: number;
+  siren_siret_mismatch?: number;
+  ambiguous_match?: number;
+  establishment_closed?: number;
+  establishment_not_found?: number;
 }
 
 export interface EnrichedRowData {
@@ -52,6 +60,8 @@ export interface EnrichedRowData {
   tva_intra: string | null;
   tva_valid: boolean | null;
   tva_computed: boolean | null;
+  tva_source?: "USER" | "CALCULATED" | null;
+  tva_status?: "USER_VALID" | "CALCULATED_THEORETICAL" | "INVALID" | "SIREN_MISMATCH" | null;
   flags: string[];
   route_to_fuzzy: boolean;
   surviving_prefix: string | null;
@@ -181,7 +191,7 @@ function extractFilenameFromHeader(header: string | null, fallback: string): str
 export async function downloadJobExport(
   jobId: string,
   format: "csv" | "xlsx" | "annuaire_txt"
-): Promise<void> {
+): Promise<{ includedSirens?: number; excludedRows?: number }> {
   const res = await fetch(
     `${getApiBaseUrl()}/api/v1/jobs/${jobId}/export?format=${format}`,
     {
@@ -198,6 +208,11 @@ export async function downloadJobExport(
     throw new ApiError(res.status, msg);
   }
 
+  const includedHeader = res.headers.get("X-Annuaire-Included-Sirens");
+  const excludedHeader = res.headers.get("X-Annuaire-Excluded-Rows");
+  const includedSirens = includedHeader !== null ? Number(includedHeader) : undefined;
+  const excludedRows = excludedHeader !== null ? Number(excludedHeader) : undefined;
+
   const blob = await res.blob();
   const fallbackExt = format === "annuaire_txt" ? "zip" : format;
   const filename = extractFilenameFromHeader(
@@ -213,6 +228,11 @@ export async function downloadJobExport(
   link.click();
   link.remove();
   URL.revokeObjectURL(url);
+
+  return {
+    includedSirens: Number.isFinite(includedSirens) ? includedSirens : undefined,
+    excludedRows: Number.isFinite(excludedRows) ? excludedRows : undefined,
+  };
 }
 
 export async function importAnnuaireResults(

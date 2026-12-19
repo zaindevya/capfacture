@@ -85,18 +85,19 @@ def translate_container_issue(code: str, *, severity: str = "ERROR") -> Validati
                 "EN 16931 ou utilisez l'onglet « Générer un spécimen Factur-X »."
             ),
         )
-    if code == "PDFA3_METADATA_MISSING":
+    if code in {"MISSING_PDFA3_METADATA", "PDFA3_METADATA_MISSING"}:
         return ValidationIssue(
-            rule_id="PDFA3_METADATA_MISSING",
+            rule_id="MISSING_PDFA3_METADATA",
             stage="container",
-            severity="WARNING",
+            severity="ERROR",
             message_fr=(
-                "Les métadonnées XMP PDF/A-3 Factur-X n'ont pas été détectées "
-                "dans l'en-tête du PDF."
+                "Le fichier PDF embarque un XML mais ne possède pas les métadonnées XMP "
+                "de conformité PDF/A-3 (pdfaid:part=3, pdfaid:conformance A/B/U et "
+                "déclaration Factur-X)."
             ),
             remediation_fr=(
-                "Vérifiez que votre outil d'édition génère un conteneur PDF/A-3b complet "
-                "avec schéma XMP Factur-X."
+                "Générez un conteneur PDF/A-3 complet (A, B ou U) incluant les métadonnées "
+                "XMP PDF/A-3 et l'extension Factur-X avant de le transmettre."
             ),
         )
     return ValidationIssue(
@@ -105,6 +106,23 @@ def translate_container_issue(code: str, *, severity: str = "ERROR") -> Validati
         severity="WARNING" if severity == "WARNING" else "ERROR",
         message_fr="Le conteneur PDF/A-3 présente une anomalie de structure.",
         remediation_fr="Vérifiez l'intégrité du fichier PDF/A-3 et de sa pièce jointe XML.",
+    )
+
+
+def translate_doctype_forbidden() -> ValidationIssue:
+    """Translate XXE / DOCTYPE / ENTITY rejection into plain French."""
+    return ValidationIssue(
+        rule_id="XML_DOCTYPE_FORBIDDEN",
+        stage="xsd",
+        severity="ERROR",
+        message_fr=(
+            "Le fichier XML contient une déclaration interdite (DOCTYPE ou ENTITY) "
+            "bloquée par mesure de sécurité."
+        ),
+        remediation_fr=(
+            "Supprimez toute déclaration DOCTYPE ou ENTITY du fichier XML CII "
+            "avant de relancer la validation."
+        ),
     )
 
 

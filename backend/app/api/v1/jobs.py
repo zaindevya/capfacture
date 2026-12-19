@@ -41,7 +41,7 @@ from app.db.models import CleanRow, ClientFolder, Job
 from app.db.session import async_session_factory, get_db
 from app.modules.cleaner.annuaire import EmptyAnnuaireExportError
 from app.modules.cleaner.exporter import (
-    export_rows_to_annuaire_zip,
+    build_annuaire_export,
     export_rows_to_csv,
     export_rows_to_xlsx,
     parse_chorus_pro_import,
@@ -344,13 +344,25 @@ async def export_job(
         )
     if format == "annuaire_txt":
         try:
-            content = export_rows_to_annuaire_zip(rows)
+            export_res = build_annuaire_export(rows)
         except EmptyAnnuaireExportError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
+        log_event(
+            logging.INFO,
+            "annuaire_export_completed",
+            module="api",
+            job_id=job_id,
+            included_sirens=export_res.included_siren_count,
+            excluded_rows=export_res.excluded_row_count,
+        )
         return Response(
-            content=content,
+            content=export_res.zip_bytes,
             media_type="application/zip",
-            headers={"Content-Disposition": f'attachment; filename="annuaire_{job_id}.zip"'},
+            headers={
+                "Content-Disposition": f'attachment; filename="annuaire_{job_id}.zip"',
+                "X-Annuaire-Included-Sirens": str(export_res.included_siren_count),
+                "X-Annuaire-Excluded-Rows": str(export_res.excluded_row_count),
+            },
         )
 
     raise HTTPException(

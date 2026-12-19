@@ -34,7 +34,12 @@ def prepare_local_rows(
     ]
 
     siren_counts = Counter(
-        v.siren for v in validations if v.siren_valid and not v.route_to_fuzzy and v.siren
+        v.siren
+        for v in validations
+        if v.siren_valid
+        and not v.route_to_fuzzy
+        and "SIREN_SIRET_MISMATCH" not in v.flags
+        and v.siren
     )
 
     prepared: list[dict[str, Any]] = []
@@ -44,6 +49,8 @@ def prepare_local_rows(
 
         if val.route_to_fuzzy:
             status = "APPROXIMATE_SIRET"
+        elif "SIREN_SIRET_MISMATCH" in flags:
+            status = "SIREN_SIRET_MISMATCH"
         elif val.siren_valid and val.siren:
             matched_siren = val.siren
             status = "PENDING_DINUM"
@@ -62,6 +69,8 @@ def prepare_local_rows(
             "tva_intra": val.tva_intra,
             "tva_valid": val.tva_valid,
             "tva_computed": val.tva_computed,
+            "tva_source": val.tva_source,
+            "tva_status": val.tva_status,
             "flags": flags,
             "route_to_fuzzy": val.route_to_fuzzy,
             "surviving_prefix": val.surviving_prefix,
@@ -109,6 +118,10 @@ def compute_summary_stats(rows: Sequence[Any]) -> dict[str, int]:
         "not_found_or_non_diffusible": 0,
         "unresolved": 0,
         "dinum_unavailable": 0,
+        "siren_siret_mismatch": 0,
+        "ambiguous_match": 0,
+        "establishment_closed": 0,
+        "establishment_not_found": 0,
     }
 
     for row in rows:
@@ -135,7 +148,15 @@ def compute_summary_stats(rows: Sequence[Any]) -> dict[str, int]:
         if enriched.get("dinum_enriched"):
             stats["dinum_enriched"] += 1
         if status == "PENDING_DINUM" or (
-            status in {"VALID", "CLOSED_ENTITY", "[NON-DIFFUSIBLE]", "NOT_FOUND_OR_NON_DIFFUSIBLE"}
+            status
+            in {
+                "VALID",
+                "CLOSED_ENTITY",
+                "[NON-DIFFUSIBLE]",
+                "NOT_FOUND_OR_NON_DIFFUSIBLE",
+                "ESTABLISHMENT_CLOSED",
+                "ESTABLISHMENT_NOT_FOUND",
+            }
             and not enriched.get("confidence_score")
         ):
             stats["valid_local_siren"] += 1
@@ -154,5 +175,13 @@ def compute_summary_stats(rows: Sequence[Any]) -> dict[str, int]:
             stats["unresolved"] += 1
         elif status == "DINUM_UNAVAILABLE":
             stats["dinum_unavailable"] += 1
+        elif status == "SIREN_SIRET_MISMATCH":
+            stats["siren_siret_mismatch"] += 1
+        elif status == "AMBIGUOUS_MATCH":
+            stats["ambiguous_match"] += 1
+        elif status == "ESTABLISHMENT_CLOSED":
+            stats["establishment_closed"] += 1
+        elif status == "ESTABLISHMENT_NOT_FOUND":
+            stats["establishment_not_found"] += 1
 
     return stats

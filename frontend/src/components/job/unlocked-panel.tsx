@@ -39,13 +39,23 @@ export function UnlockedPanel({ jobId, onAnnuaireImported }: UnlockedPanelProps)
   const [downloading, setDownloading] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [annuaireNote, setAnnuaireNote] = useState<string | null>(null);
   const [importSummary, setImportSummary] = useState<AnnuaireImportResponse | null>(null);
 
   async function handleExport(format: "csv" | "xlsx" | "annuaire_txt") {
     setError(null);
+    if (format === "annuaire_txt") {
+      setAnnuaireNote(null);
+    }
     setDownloading(format);
     try {
-      await downloadJobExport(jobId, format);
+      const meta = await downloadJobExport(jobId, format);
+      if (format === "annuaire_txt" && meta.includedSirens !== undefined) {
+        const excluded = meta.excludedRows ?? 0;
+        setAnnuaireNote(
+          `Lot Annuaire généré : ${meta.includedSirens} SIREN actif(s) inclus, ${excluded} ligne(s) exclue(s) (fermées, non-diffusibles ou non confirmées).`
+        );
+      }
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.message);
@@ -133,6 +143,9 @@ export function UnlockedPanel({ jobId, onAnnuaireImported }: UnlockedPanelProps)
               )}
               Lot Annuaire PPF (.zip)
             </Button>
+            {annuaireNote && (
+              <p className="w-full text-xs text-slate-600">{annuaireNote}</p>
+            )}
           </CardContent>
         </Card>
 

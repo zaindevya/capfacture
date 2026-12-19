@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import csv
 import io
+from collections import Counter
 from collections.abc import Sequence
+from dataclasses import dataclass
 
 import openpyxl
 
@@ -16,11 +18,14 @@ from app.modules.cleaner.sniffer import (
     detect_delimiter,
     detect_encoding,
 )
+from app.modules.cleaner.validators import TVA_THEORETICAL_NOTE_FR, validate_siren
 
 _ADDED_COLUMNS = (
     "matched_siren",
     "siret_nettoye",
     "tva_intra",
+    "tva_statut",
+    "note_tva",
     "raison_sociale_officielle",
     "adresse_officielle",
     "statut_preflight",
@@ -42,11 +47,28 @@ def _neutralize_formula(value: str) -> str:
 def _row_to_export_dict(row: CleanRow, raw_headers: list[str]) -> list[str]:
     raw = row.raw_data or {}
     enriched = row.enriched_data or {}
+    tva_intra = str(enriched.get("tva_intra") or "")
+    is_theoretical = bool(
+        enriched.get("tva_computed")
+        or enriched.get("tva_status") == "CALCULATED_THEORETICAL"
+        or enriched.get("tva_source") == "CALCULATED"
+    )
+    if is_theoretical:
+        tva_statut = "CALCULATED_THEORETICAL"
+    else:
+        tva_statut = str(
+            enriched.get("tva_status")
+            or ("USER_VALID" if enriched.get("tva_valid") is True else "")
+        )
+    note_tva = TVA_THEORETICAL_NOTE_FR if (is_theoretical and tva_intra) else ""
+
     base = [_neutralize_formula(str(raw.get(h, "") or "")) for h in raw_headers]
     extra = [
         (row.matched_siren or "").strip(),
         str(enriched.get("siret") or ""),
-        str(enriched.get("tva_intra") or ""),
+        tva_intra,
+        tva_statut,
+        note_tva,
         _neutralize_formula(str(enriched.get("raison_sociale") or "")),
         _neutralize_formula(str(enriched.get("adresse") or "")),
         row.status,
@@ -81,15 +103,42 @@ def export_rows_to_xlsx(rows: Sequence[CleanRow]) -> bytes:
     return buf.getvalue()
 
 
+@dataclass(frozen=True, slots=True)
+class AnnuaireExportResult:
+    """Chorus Pro Annuaire ZIP payload with strict inclusion/exclusion telemetry."""
+
+    zip_bytes: bytes
+    included_row_count: int
+    included_siren_count: int
+    excluded_row_count: int
+    excluded_by_status: dict[str, int]
+
+
+def build_annuaire_export(rows: Sequence[CleanRow]) -> AnnuaireExportResult:
+    """Export ONLY confirmed active entities (status == 'VALID') to Chorus Pro Annuaire ZIP."""
+    eligible_sirens: list[str] = []
+    excluded_counts: Counter[str] = Counter()
+
+    for row in rows:
+        candidate = (row.matched_siren or "").strip()
+        if row.status == "VALID" and candidate and validate_siren(candidate):
+            eligible_sirens.append(candidate)
+        else:
+            excluded_counts[row.status or "UNKNOWN"] += 1
+
+    chunks = chunk_sirens_for_annuaire(eligible_sirens)
+    return AnnuaireExportResult(
+        zip_bytes=build_annuaire_zip(chunks),
+        included_row_count=len(eligible_sirens),
+        included_siren_count=sum(c.siren_count for c in chunks),
+        excluded_row_count=sum(excluded_counts.values()),
+        excluded_by_status=dict(excluded_counts),
+    )
+
+
 def export_rows_to_annuaire_zip(rows: Sequence[CleanRow]) -> bytes:
-    """Export active valid 9-digit SIRENs as a ZIP of Chorus Pro Annuaire .txt chunks."""
-    sirens = [
-        row.matched_siren.strip()
-        for row in rows
-        if row.matched_siren and row.status != "CLOSED_ENTITY"
-    ]
-    chunks = chunk_sirens_for_annuaire(sirens)
-    return build_annuaire_zip(chunks)
+    """Export confirmed active 9-digit SIRENs as a ZIP of Chorus Pro Annuaire .txt chunks."""
+    return build_annuaire_export(rows).zip_bytes
 
 
 def parse_chorus_pro_import(data: bytes) -> dict[str, tuple[str, str | None]]:

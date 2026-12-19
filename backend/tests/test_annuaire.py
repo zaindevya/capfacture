@@ -7,6 +7,7 @@ import zipfile
 
 import pytest
 
+from app.db.models import CleanRow
 from app.modules.cleaner.annuaire import (
     MAX_BYTES_PER_CHUNK,
     MAX_LINES_PER_CHUNK,
@@ -14,6 +15,8 @@ from app.modules.cleaner.annuaire import (
     build_annuaire_zip,
     chunk_sirens_for_annuaire,
 )
+from app.modules.cleaner.exporter import build_annuaire_export, export_rows_to_csv
+from app.modules.cleaner.validators import TVA_THEORETICAL_NOTE_FR
 
 
 def _generate_valid_sirens(count: int) -> list[str]:
@@ -86,3 +89,56 @@ def test_build_annuaire_zip() -> None:
         assert zf.namelist() == ["annuaire_part_1.txt"]
         content = zf.read("annuaire_part_1.txt").decode("utf-8").splitlines()
         assert content == ["732829320", "356000000"]
+
+
+@pytest.mark.swe("SWE-ANN-001")
+def test_annuaire_export_strictly_includes_only_valid_active_entities() -> None:
+    """Annuaire export includes ONLY status=='VALID' and excludes all unconfirmed/closed rows."""
+    import uuid
+
+    job_id = uuid.uuid4()
+    statuses = [
+        ("VALID", "732829320"),
+        ("CLOSED_ENTITY", "356000000"),
+        ("[NON-DIFFUSIBLE]", "552032534"),
+        ("NOT_FOUND_OR_NON_DIFFUSIBLE", "443061841"),
+        ("DINUM_UNAVAILABLE", "410409460"),
+        ("AMBIGUOUS_MATCH", None),
+        ("ESTABLISHMENT_CLOSED", "380129866"),
+        ("ESTABLISHMENT_NOT_FOUND", "542065479"),
+        ("FUZZY_MATCH", "552081317"),
+        ("SIREN_SIRET_MISMATCH", None),
+    ]
+    rows = [
+        CleanRow(
+            job_id=job_id,
+            row_index=idx,
+            matched_siren=siren,
+            raw_data={"siren": siren or ""},
+            enriched_data={
+                "tva_intra": "FR44732829320" if st == "VALID" else None,
+                "tva_computed": st == "VALID",
+                "tva_source": "CALCULATED" if st == "VALID" else None,
+                "tva_status": "CALCULATED_THEORETICAL" if st == "VALID" else None,
+            },
+            status=st,
+        )
+        for idx, (st, siren) in enumerate(statuses)
+    ]
+
+    res = build_annuaire_export(rows)
+    assert res.included_row_count == 1
+    assert res.included_siren_count == 1
+    assert res.excluded_row_count == 9
+    assert res.excluded_by_status["[NON-DIFFUSIBLE]"] == 1
+    assert res.excluded_by_status["NOT_FOUND_OR_NON_DIFFUSIBLE"] == 1
+    assert res.excluded_by_status["DINUM_UNAVAILABLE"] == 1
+    assert res.excluded_by_status["AMBIGUOUS_MATCH"] == 1
+
+    with zipfile.ZipFile(io.BytesIO(res.zip_bytes), "r") as zf:
+        exported = zf.read("annuaire_part_1.txt").decode("utf-8").splitlines()
+    assert exported == ["732829320"]
+
+    csv_text = export_rows_to_csv(rows[:2]).decode("utf-8-sig")
+    assert "CALCULATED_THEORETICAL" in csv_text
+    assert TVA_THEORETICAL_NOTE_FR in csv_text

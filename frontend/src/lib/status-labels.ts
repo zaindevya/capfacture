@@ -86,6 +86,34 @@ export function getRowStatusPresentation(status: string): StatusPresentation {
         variant: "warning",
         category: "review",
       };
+    case "SIREN_SIRET_MISMATCH":
+      return {
+        label: "À vérifier",
+        detail: "Incohérence entre le SIREN et le SIRET fournis",
+        variant: "warning",
+        category: "review",
+      };
+    case "AMBIGUOUS_MATCH":
+      return {
+        label: "À vérifier",
+        detail: "Plusieurs entreprises proches trouvées — arbitrage manuel requis",
+        variant: "warning",
+        category: "review",
+      };
+    case "ESTABLISHMENT_CLOSED":
+      return {
+        label: "À vérifier",
+        detail: "Établissement (SIRET) fermé alors que le siège reste actif",
+        variant: "warning",
+        category: "review",
+      };
+    case "ESTABLISHMENT_NOT_FOUND":
+      return {
+        label: "À vérifier",
+        detail: "Établissement (SIRET) introuvable pour ce SIREN dans SIRENE",
+        variant: "warning",
+        category: "review",
+      };
     case "PENDING_DINUM":
     default:
       return {

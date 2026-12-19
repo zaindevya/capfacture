@@ -25,6 +25,7 @@ _NON_ALNUM_RE = re.compile(r"[^A-Z0-9]+")
 _MULTI_SPACE_RE = re.compile(r"\s+")
 _NON_DIFFUSIBLE_SENTINELS = ("[NON-DIFFUSIBLE]", "[PROTÉGÉ]", "[PROTEGE]")
 _CLOSED_STATES = frozenset({"F", "C"})
+_AMBIGUITY_MARGIN = 0.05
 
 
 class DinumUnavailableError(Exception):
@@ -195,17 +196,6 @@ def _find_establishment(company: dict[str, Any], siret: str | None) -> dict[str,
     return None
 
 
-def _is_closed(company: dict[str, Any], siret: str | None = None) -> bool:
-    """Check legal-unit AND establishment-level etat_administratif for F/C."""
-    if str(company.get("etat_administratif") or "").upper() in _CLOSED_STATES:
-        return True
-    if siret:
-        etab = _find_establishment(company, siret)
-        if etab is not None and str(etab.get("etat_administratif") or "").upper() in _CLOSED_STATES:
-            return True
-    return False
-
-
 def _candidate_matches_prefix(company: dict[str, Any], prefix: str | None) -> bool:
     """Return True if candidate SIREN or any establishment SIRET starts with prefix."""
     if not prefix:
@@ -297,17 +287,54 @@ class DinumClient:
                 confidence_score=confidence_score,
             )
 
-        if _is_closed(company, siret):
+        legal_state = str(company.get("etat_administratif") or "").upper()
+        if legal_state in _CLOSED_STATES:
             return DinumEnrichmentResult(
                 status="CLOSED_ENTITY",
                 matched_siren=siren,
                 raison_sociale=company.get("nom_complet") or company.get("nom_raison_sociale"),
-                etat_administratif="F",
+                etat_administratif=legal_state,
                 statut_diffusion=str(company.get("statut_diffusion") or "O"),
                 confidence_score=confidence_score,
             )
 
-        etab = _find_establishment(company, siret) or company.get("siege") or {}
+        if siret is not None:
+            etab = _find_establishment(company, siret)
+            if etab is None:
+                return DinumEnrichmentResult(
+                    status="ESTABLISHMENT_NOT_FOUND",
+                    matched_siren=siren,
+                    raison_sociale=raw_name,
+                    adresse=raw_address,
+                    etat_administratif=None,
+                    statut_diffusion=str(company.get("statut_diffusion") or "O"),
+                    confidence_score=confidence_score,
+                )
+            etab_state = str(etab.get("etat_administratif") or "").upper()
+            if etab_state in _CLOSED_STATES:
+                return DinumEnrichmentResult(
+                    status="ESTABLISHMENT_CLOSED",
+                    matched_siren=siren,
+                    raison_sociale=company.get("nom_complet") or company.get("nom_raison_sociale"),
+                    adresse=etab.get("adresse") or raw_address,
+                    code_postal=etab.get("code_postal"),
+                    etat_administratif=etab_state,
+                    statut_diffusion=str(company.get("statut_diffusion") or "O"),
+                    confidence_score=confidence_score,
+                )
+            if etab_state != "A":
+                return DinumEnrichmentResult(
+                    status="ESTABLISHMENT_NOT_FOUND",
+                    matched_siren=siren,
+                    raison_sociale=raw_name,
+                    adresse=raw_address,
+                    etat_administratif=etab_state or None,
+                    statut_diffusion=str(company.get("statut_diffusion") or "O"),
+                    confidence_score=confidence_score,
+                )
+        else:
+            etab = company.get("siege") or {}
+
         return DinumEnrichmentResult(
             status=default_status,
             matched_siren=siren,
@@ -404,8 +431,10 @@ class DinumClient:
                 adresse=raw_address,
             )
 
-        candidates: list[tuple[bool, float, dict[str, Any]]] = []
+        best_by_siren: dict[str, tuple[float, dict[str, Any]]] = {}
         for item in data.get("results") or []:
+            if surviving_prefix and not _candidate_matches_prefix(item, surviving_prefix):
+                continue
             cand_name = normalize_company_name(
                 item.get("nom_complet") or item.get("nom_raison_sociale")
             )
@@ -416,10 +445,12 @@ class DinumClient:
             cp_match = 1.0 if (clean_cp and cand_cp and clean_cp == cand_cp) else 0.0
             score = 0.7 * name_sim + 0.3 * cp_match
             if score >= 0.85:
-                prefix_hit = _candidate_matches_prefix(item, surviving_prefix)
-                candidates.append((prefix_hit, score, item))
+                cand_siren = str(item.get("siren") or "")
+                existing = best_by_siren.get(cand_siren)
+                if existing is None or score > existing[0]:
+                    best_by_siren[cand_siren] = (score, item)
 
-        if not candidates:
+        if not best_by_siren:
             return DinumEnrichmentResult(
                 status="UNRESOLVED",
                 matched_siren=None,
@@ -427,8 +458,17 @@ class DinumClient:
                 adresse=raw_address,
             )
 
-        candidates.sort(key=lambda entry: (entry[0], entry[1]), reverse=True)
-        _, best_score, best_company = candidates[0]
+        ranked = sorted(best_by_siren.values(), key=lambda entry: entry[0], reverse=True)
+        if len(ranked) >= 2 and round(ranked[0][0] - ranked[1][0], 9) < _AMBIGUITY_MARGIN:
+            return DinumEnrichmentResult(
+                status="AMBIGUOUS_MATCH",
+                matched_siren=None,
+                raison_sociale=raw_name,
+                adresse=raw_address,
+                confidence_score=round(ranked[0][0], 4),
+            )
+
+        best_score, best_company = ranked[0]
         cand_siren = str(best_company.get("siren") or "")
         statut_diff = str(best_company.get("statut_diffusion") or "O")[:1]
         if len(cand_siren) == 9:

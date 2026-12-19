@@ -259,3 +259,25 @@ async def test_stale_running_jobs_are_requeued_then_failed() -> None:
     assert fresh.status == "RUNNING" and fresh.summary_stats["recovery_attempts"] == 1
     assert exhausted.status == "FAILED"
     assert session.commits == 1
+
+
+@pytest.mark.swe("SWE-CLN-003")
+async def test_worker_tags_computed_tva_as_theoretical_and_skips_siren_siret_mismatch() -> None:
+    """Auto-computed TVA is tagged CALCULATED_THEORETICAL (tva_valid=None); mismatch skips DINUM."""
+    job = _job(total=2, unlocked=True)
+    rows = _rows(job, 2)
+    rows[1].status = "SIREN_SIRET_MISMATCH"
+    rows[1].matched_siren = None
+    session = _FakeSession(job, rows)
+    dinum = _FakeDinum()
+
+    await run_enrich_csv_job(str(job.id), session_factory=_factory(session), dinum_client=dinum)  # type: ignore[arg-type]
+
+    assert dinum.calls == 1
+    enriched_0 = rows[0].enriched_data or {}
+    assert enriched_0["tva_intra"] == "FR44732829320"
+    assert enriched_0["tva_valid"] is None
+    assert enriched_0["tva_computed"] is True
+    assert enriched_0["tva_source"] == "CALCULATED"
+    assert enriched_0["tva_status"] == "CALCULATED_THEORETICAL"
+    assert rows[1].status == "SIREN_SIRET_MISMATCH"

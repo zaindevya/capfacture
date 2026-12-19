@@ -13,7 +13,11 @@ export function SummaryKpis({ stats }: SummaryKpisProps) {
     stats.missing_siren +
     stats.invalid_siren +
     stats.approximate_siret +
-    stats.unresolved;
+    stats.unresolved +
+    (stats.siren_siret_mismatch ?? 0) +
+    (stats.ambiguous_match ?? 0) +
+    (stats.establishment_closed ?? 0) +
+    (stats.establishment_not_found ?? 0);
   const nonDiffusibleTotal = stats.non_diffusible + stats.not_found_or_non_diffusible;
 
   return (
@@ -53,7 +57,7 @@ export function SummaryKpis({ stats }: SummaryKpisProps) {
           </div>
           <p className="mt-1 text-xs text-slate-600">
             {stats.tva_computed > 0
-              ? `${stats.tva_computed} n° TVA calculé(s) automatiquement`
+              ? `${stats.tva_computed} n° TVA théorique(s) calculé(s)`
               : `${stats.valid_local_siren} SIREN valides localement`}
           </p>
         </CardContent>
