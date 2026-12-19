@@ -13,7 +13,18 @@ class Settings(BaseSettings):
     s3_region: str = "fr-par"
     app_env: str = "development"
     dinum_user_agent: str = "CapFacture-Preflight/0.1 (contact@capfacture.fr)"
+    dinum_base_url: str = "https://recherche-entreprises.api.gouv.fr"
     anon_session_secret: str = "change-me-in-production"
+    cookie_secure: bool = False
+    free_preview_limit: int = 15
+    sse_poll_interval_seconds: float = 0.5
+
+    @property
+    def procrastinate_database_url(self) -> str:
+        """Return a psycopg-compatible PostgreSQL DSN."""
+        if self.database_url.startswith("postgresql+asyncpg://"):
+            return self.database_url.replace("postgresql+asyncpg://", "postgresql://", 1)
+        return self.database_url
 
 
 settings = Settings()

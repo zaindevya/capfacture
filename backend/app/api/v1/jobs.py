@@ -1,0 +1,321 @@
+"""FastAPI M1/M2 CSV cleaner & Annuaire endpoints."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import time
+import uuid
+from collections.abc import AsyncGenerator, Awaitable, Callable
+from pathlib import Path
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Response, UploadFile
+from fastapi.responses import StreamingResponse
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.config import settings
+from app.core.logging import log_event
+from app.core.security import (
+    create_signed_anon_token,
+    get_owned_job,
+    get_valid_anon_token_from_request,
+    set_anon_cookie,
+)
+from app.db.models import CleanRow, Job
+from app.db.session import get_db
+from app.modules.cleaner.annuaire import EmptyAnnuaireExportError
+from app.modules.cleaner.exporter import (
+    export_rows_to_annuaire_zip,
+    export_rows_to_csv,
+    export_rows_to_xlsx,
+    parse_chorus_pro_import,
+)
+from app.modules.cleaner.pipeline import prepare_local_rows
+from app.modules.cleaner.sniffer import IngestionError, ingest_file
+from app.storage.s3 import S3StorageClient
+from app.worker.app import procrastinate_app
+from app.worker.tasks import enrich_csv_job
+
+router = APIRouter(prefix="/api/v1/jobs", tags=["jobs"])
+
+EnqueueFn = Callable[[str], Awaitable[None]]
+
+
+def get_s3_client() -> S3StorageClient:
+    """Dependency returning the ephemeral S3 storage client."""
+    return S3StorageClient()
+
+
+async def _default_enqueue(job_id: str) -> None:
+    async with procrastinate_app.open_async():
+        await enrich_csv_job.defer_async(job_id=job_id)
+
+
+def get_enqueue_fn() -> EnqueueFn:
+    """Dependency returning the async job enqueue callable."""
+    return _default_enqueue
+
+
+@router.post("/csv", status_code=202)
+async def upload_csv_job(
+    request: Request,
+    response: Response,
+    file: Annotated[UploadFile, File(...)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    s3: Annotated[S3StorageClient, Depends(get_s3_client)],
+    enqueue: Annotated[EnqueueFn, Depends(get_enqueue_fn)],
+) -> dict[str, str]:
+    """Ingest CSV/Excel, run 100% local checks, store in S3, and enqueue DINUM enrichment."""
+    started = time.perf_counter()
+    raw_bytes = await file.read()
+    filename = file.filename or "upload.csv"
+
+    try:
+        ingestion = ingest_file(raw_bytes, filename)
+    except IngestionError as exc:
+        raise HTTPException(status_code=exc.http_status, detail=exc.message) from exc
+
+    prepared_rows, summary_stats = prepare_local_rows(ingestion)
+    job_id = uuid.uuid4()
+    ext = Path(filename).suffix.lower() or ".csv"
+    s3_key = f"jobs/{job_id}/input{ext}"
+
+    await s3.put_object(
+        key=s3_key,
+        data=raw_bytes,
+        content_type=file.content_type or "application/octet-stream",
+    )
+
+    anon_token = get_valid_anon_token_from_request(request)
+    is_new_token = anon_token is None
+    if anon_token is None:
+        anon_token = create_signed_anon_token()
+
+    job = Job(
+        id=job_id,
+        anon_session_token=anon_token,
+        job_type="CSV_CLEAN",
+        status="PENDING",
+        progress_pct=0,
+        total_rows=len(prepared_rows),
+        processed_rows=0,
+        summary_stats=summary_stats,
+        is_unlocked=False,
+        input_s3_key=s3_key,
+    )
+    db.add(job)
+    db.add_all(
+        [
+            CleanRow(
+                job_id=job_id,
+                row_index=row["row_index"],
+                matched_siren=row["matched_siren"],
+                raw_data=row["raw_data"],
+                enriched_data=row["enriched_data"],
+                status=row["status"],
+            )
+            for row in prepared_rows
+        ]
+    )
+    await db.commit()
+
+    await enqueue(str(job_id))
+    if is_new_token:
+        set_anon_cookie(response, anon_token)
+
+    log_event(
+        logging.INFO,
+        "csv_job_created",
+        module="api",
+        job_id=job_id,
+        total_rows=len(prepared_rows),
+        duration_ms=round((time.perf_counter() - started) * 1000, 2),
+    )
+    return {"job_id": str(job_id)}
+
+
+@router.get("/{job_id}/events")
+async def stream_job_events(
+    job_id: uuid.UUID,
+    request: Request,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> StreamingResponse:
+    """Emit SSE progress events every <= 2s until PARTIAL_FREE, COMPLETED, or FAILED."""
+    anon_token = get_valid_anon_token_from_request(request)
+    # Validate ownership & 24h TTL upfront before opening the stream
+    await get_owned_job(job_id, db, anon_token)
+
+    async def event_generator() -> AsyncGenerator[str, None]:
+        started = time.monotonic()
+        while True:
+            db.expire_all()
+            current_job = await get_owned_job(job_id, db, anon_token)
+            eta_seconds: int | None = None
+            if (
+                current_job.processed_rows > 0
+                and current_job.total_rows > current_job.processed_rows
+            ):
+                elapsed = max(0.1, time.monotonic() - started)
+                rate = current_job.processed_rows / elapsed
+                eta_seconds = int((current_job.total_rows - current_job.processed_rows) / rate)
+
+            payload = {
+                "progress": current_job.progress_pct,
+                "processed_rows": current_job.processed_rows,
+                "total_rows": current_job.total_rows,
+                "status": current_job.status,
+                "eta_seconds": eta_seconds,
+            }
+            yield f"data: {json.dumps(payload)}\n\n"
+
+            if current_job.status in {"PARTIAL_FREE", "COMPLETED", "FAILED"}:
+                break
+            await asyncio.sleep(min(2.0, settings.sse_poll_interval_seconds))
+
+    return StreamingResponse(event_generator(), media_type="text/event-stream")
+
+
+@router.get("/{job_id}/preview")
+async def preview_job(
+    job_id: uuid.UUID,
+    request: Request,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> dict[str, Any]:
+    """Return summary_stats and rows (strictly capped to first 15 rows when locked)."""
+    anon_token = get_valid_anon_token_from_request(request)
+    job = await get_owned_job(job_id, db, anon_token)
+
+    stmt = select(CleanRow).where(CleanRow.job_id == job_id).order_by(CleanRow.row_index)
+    if not job.is_unlocked:
+        stmt = stmt.where(CleanRow.row_index < settings.free_preview_limit)
+
+    rows = (await db.execute(stmt)).scalars().all()
+    return {
+        "job_id": str(job.id),
+        "status": job.status,
+        "total": job.total_rows,
+        "total_rows": job.total_rows,
+        "processed_rows": job.processed_rows,
+        "is_unlocked": job.is_unlocked,
+        "summary_stats": job.summary_stats,
+        "rows": [
+            {
+                "row_index": r.row_index,
+                "matched_siren": r.matched_siren.strip() if r.matched_siren else None,
+                "status": r.status,
+                "raw_data": r.raw_data,
+                "enriched_data": r.enriched_data,
+            }
+            for r in rows
+        ],
+    }
+
+
+@router.get("/{job_id}/export")
+async def export_job(
+    job_id: uuid.UUID,
+    request: Request,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    format: Annotated[str, Query()] = "csv",
+) -> Response:
+    """Export full cleaned CSV/XLSX or Chorus Pro Annuaire .txt ZIP (requires unlock)."""
+    anon_token = get_valid_anon_token_from_request(request)
+    job = await get_owned_job(job_id, db, anon_token)
+
+    if not job.is_unlocked:
+        raise HTTPException(
+            status_code=402,
+            detail="Le déverrouillage du traitement est requis pour exporter le fichier complet.",
+        )
+
+    stmt = select(CleanRow).where(CleanRow.job_id == job_id).order_by(CleanRow.row_index)
+    rows = list((await db.execute(stmt)).scalars().all())
+
+    if format == "csv":
+        content = export_rows_to_csv(rows)
+        return Response(
+            content=content,
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="capfacture_{job_id}.csv"'},
+        )
+    if format == "xlsx":
+        content = export_rows_to_xlsx(rows)
+        return Response(
+            content=content,
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            headers={"Content-Disposition": f'attachment; filename="capfacture_{job_id}.xlsx"'},
+        )
+    if format == "annuaire_txt":
+        try:
+            content = export_rows_to_annuaire_zip(rows)
+        except EmptyAnnuaireExportError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return Response(
+            content=content,
+            media_type="application/zip",
+            headers={"Content-Disposition": f'attachment; filename="annuaire_{job_id}.zip"'},
+        )
+
+    raise HTTPException(
+        status_code=400,
+        detail="Format d'export non pris en charge. Utilisez csv, xlsx ou annuaire_txt.",
+    )
+
+
+@router.post("/{job_id}/annuaire-import")
+async def import_annuaire_results(
+    job_id: uuid.UUID,
+    request: Request,
+    file: Annotated[UploadFile, File(...)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> dict[str, int]:
+    """Import Chorus Pro Annuaire result CSV/TXT and left-join PA status onto clean_rows."""
+    anon_token = get_valid_anon_token_from_request(request)
+    job = await get_owned_job(job_id, db, anon_token)
+
+    if not job.is_unlocked:
+        raise HTTPException(
+            status_code=402,
+            detail=(
+                "Le déverrouillage du traitement est requis pour importer les résultats Annuaire."
+            ),
+        )
+
+    raw_bytes = await file.read()
+    try:
+        pa_map = parse_chorus_pro_import(raw_bytes)
+    except IngestionError as exc:
+        raise HTTPException(status_code=exc.http_status, detail=exc.message) from exc
+
+    stmt = select(CleanRow).where(CleanRow.job_id == job_id).order_by(CleanRow.row_index)
+    rows = list((await db.execute(stmt)).scalars().all())
+
+    matched = 0
+    unmatched = 0
+    for row in rows:
+        siren = row.matched_siren.strip() if row.matched_siren else None
+        new_enriched = dict(row.enriched_data or {})
+        if siren and siren in pa_map:
+            pa_status, pa_routing_id = pa_map[siren]
+            new_enriched["pa_status"] = pa_status
+            new_enriched["pa_routing_id"] = pa_routing_id
+            matched += 1
+        else:
+            new_enriched["pa_status"] = "UNKNOWN_ANNUAIRE"
+            new_enriched["pa_routing_id"] = None
+            unmatched += 1
+        row.enriched_data = new_enriched
+
+    await db.commit()
+    log_event(
+        logging.INFO,
+        "annuaire_import_completed",
+        module="api",
+        job_id=job_id,
+        matched=matched,
+        unmatched=unmatched,
+    )
+    return {"matched": matched, "unmatched": unmatched, "total": len(rows)}
