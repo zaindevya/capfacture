@@ -1,28 +1,28 @@
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: facture_preflight_pg
+    container_name: capfacture_pg
     environment:
-      POSTGRES_USER: facture
-      POSTGRES_PASSWORD: facture_dev_password
-      POSTGRES_DB: facture_preflight
+      POSTGRES_USER: ${POSTGRES_USER:-capfacture}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-capfacture_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-capfacture}
     ports:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U facture -d facture_preflight"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-capfacture} -d ${POSTGRES_DB:-capfacture}"]
       interval: 5s
       timeout: 5s
       retries: 5
 
   minio:
     image: minio/minio:latest
-    container_name: facture_preflight_minio
+    container_name: capfacture_minio
     command: server /data --console-address ":9001"
     environment:
-      MINIO_ROOT_USER: minioadmin
-      MINIO_ROOT_PASSWORD: minioadmin_dev_password
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin_dev_password}
     ports:
       - "9000:9000"
       - "9001:9001"
@@ -33,6 +33,25 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+
+  minio-init:
+    image: minio/mc:latest
+    container_name: capfacture_minio_init
+    depends_on:
+      minio:
+        condition: service_healthy
+    restart: "no"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin_dev_password}
+    entrypoint: >
+      /bin/sh -c '
+      mc alias set local http://minio:9000 "$${MINIO_ROOT_USER}" "$${MINIO_ROOT_PASSWORD}" &&
+      mc mb --ignore-existing local/capfacture-ephemeral &&
+      mc mb --ignore-existing local/capfacture-branding &&
+      printf "%s" '\''{"Rules": [{"ID": "purge-24h", "Status": "Enabled", "Filter": {"Prefix": ""}, "Expiration": {"Days": 1}}]}'\'' > /tmp/lifecycle.json &&
+      mc ilm import local/capfacture-ephemeral < /tmp/lifecycle.json
+      '
 
 volumes:
   pgdata:
