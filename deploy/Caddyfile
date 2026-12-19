@@ -1,7 +1,7 @@
 {$APP_DOMAIN:localhost} {
 	encode gzip zstd
 
-	# Reject oversized bodies at the edge (app caps: CSV 20 Mo, PDF 10 Mo + multipart overhead).
+	# Reject oversized bodies at the edge (app caps: CSV 25 Mo, PDF 10 Mo + multipart overhead).
 	request_body {
 		max_size 30MB
 	}

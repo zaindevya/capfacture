@@ -55,13 +55,13 @@ CapFacture intervient en amont de l'échéance légale. L'outil permet aux dirig
 
 ### Dirigeants et DAF de TPE / PME
 *Entreprises de 1 à 50 salariés facturant sous Word, Excel ou logiciel ancien.*
-- **Accès sans friction :** Import d'un fichier clients ou d'un spécimen PDF sans création de compte préalable.
+- **Accès sans friction :** Import d'un fichier clients ou d'un spécimen PDF sans création de compte préalable, ou test immédiat sans aucune exposition de données réelles grâce au fichier exemple intégré, à l'aperçu interactif et à l'exemple d'audit PDF.
 - **Aperçu gratuit immédiat :** Diagnostic gratuit sur les **15 premières lignes** du fichier clients et **1 audit PDF complet**.
-- **Déblocage à l'acte :** Paiement unique (**79 € – 149 € HT**) pour télécharger l'intégralité du fichier nettoyé, les lots Annuaire PPF et le rapport complet.
+- **Déblocage à l'acte :** Paiement unique (**79 € HT** par fichier) pour télécharger l'intégralité du fichier nettoyé, les lots Annuaire PPF et le rapport complet.
 
 ### Cabinets d'Expertise Comptable
 *Gestionnaires de 30 à 300 dossiers TPE/PME avant l'échéance de septembre 2027.*
-- **Cabinet Pack :** Souscription unique (**299 € – 499 € HT**, valable jusqu'en octobre 2027) donnant accès à des dossiers clients isolés.
+- **Cabinet Pack :** Souscription unique (**299 € HT**, valable jusqu'au 31 octobre 2027) donnant accès à des dossiers clients isolés.
 - **Industrialisation :** Traitement en lot des fichiers clients, préparation des contrôles Annuaire et audit des modèles de factures sur l'ensemble du portefeuille.
 - **Rapports en marque blanche :** Export de rapports d'audit PDF personnalisés au logo et aux coordonnées du cabinet pour remise directe aux dirigeants.
 
@@ -70,7 +70,7 @@ CapFacture intervient en amont de l'échéance légale. L'outil permet aux dirig
 ## 6. Engagements de confidentialité et souveraineté
 
 - **Hébergement européen :** L'ensemble de l'infrastructure applicative, du stockage temporaire et des traitements d'IA est localisé exclusivement dans l'Union Européenne (France).
-- **Purge automatique à 24 heures :** Tous les fichiers clients et factures PDF importés sont automatiquement et définitivement supprimés sous **24 heures**.
+- **Purge automatique à 24 heures & suppression en 1 clic :** Tous les fichiers clients et factures PDF importés sont automatiquement et définitivement supprimés sous **24 heures**, avec possibilité de **suppression immédiate en 1 clic** par l'utilisateur.
 - **Aucun entraînement d'IA :** Les données clients ne sont jamais utilisées pour entraîner des modèles d'intelligence artificielle.
 
 ---

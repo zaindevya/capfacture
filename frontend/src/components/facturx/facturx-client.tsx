@@ -159,10 +159,14 @@ export function FacturXClient() {
       ht += lineHt;
       tva += lineTva;
     }
+    const fmt = new Intl.NumberFormat("fr-FR", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
     return {
-      ht: ht.toFixed(2),
-      tva: tva.toFixed(2),
-      ttc: (ht + tva).toFixed(2),
+      ht: fmt.format(ht),
+      tva: fmt.format(tva),
+      ttc: fmt.format(ht + tva),
     };
   }, [form.lines]);
 
@@ -257,16 +261,7 @@ export function FacturXClient() {
 
       <TabsContent value="validate" className="mt-6 space-y-6">
         <div
-          role="button"
-          tabIndex={0}
-          aria-label="Zone de dépôt de fichier Factur-X PDF ou XML"
           onClick={() => !validating && inputRef.current?.click()}
-          onKeyDown={(e) => {
-            if ((e.key === "Enter" || e.key === " ") && !validating) {
-              e.preventDefault();
-              inputRef.current?.click();
-            }
-          }}
           onDragOver={(e) => {
             e.preventDefault();
             setDragging(true);
@@ -274,10 +269,10 @@ export function FacturXClient() {
           onDragLeave={() => setDragging(false)}
           onDrop={handleDrop}
           className={cn(
-            "mx-auto flex max-w-2xl cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed bg-white px-6 py-10 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2",
+            "mx-auto flex max-w-2xl cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed bg-white px-6 py-11 text-center shadow-lg shadow-slate-900/[0.04] transition-all",
             dragging
-              ? "border-blue-600 bg-blue-50/50"
-              : "border-slate-300 hover:border-blue-500 hover:bg-slate-50/60",
+              ? "border-blue-600 bg-blue-50/70 ring-4 ring-blue-600/10"
+              : "border-slate-300 hover:border-blue-500 hover:bg-slate-50/40",
             validating && "cursor-wait opacity-80"
           )}
         >
@@ -285,7 +280,8 @@ export function FacturXClient() {
             ref={inputRef}
             type="file"
             accept=".pdf,.xml,application/pdf,text/xml,application/xml"
-            className="hidden"
+            aria-label="Sélectionner un fichier Factur-X PDF ou XML"
+            className="sr-only"
             onChange={(e) => {
               const file = e.target.files?.[0];
               if (file) void runValidation(file);
@@ -312,7 +308,16 @@ export function FacturXClient() {
               : "PDF/A-3 jusqu'à 10 Mo ou XML CII jusqu'à 2 Mo · Purge automatique sous 24h"}
           </p>
 
-          <Button type="button" size="sm" variant="outline" className="mt-4" disabled={validating}>
+          <Button
+            type="button"
+            variant="primary"
+            className="mt-5"
+            disabled={validating}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (!validating) inputRef.current?.click();
+            }}
+          >
             <FileCode2 className="h-4 w-4" aria-hidden="true" />
             Sélectionner un fichier
           </Button>
@@ -422,35 +427,6 @@ export function FacturXClient() {
 
       <TabsContent value="generate" className="mt-6">
         <form onSubmit={handleGenerate} className="mx-auto max-w-4xl space-y-6">
-          {generateError && (
-            <Alert variant="destructive">
-              <XCircle className="h-4 w-4" aria-hidden="true" />
-              <AlertTitle>Génération impossible</AlertTitle>
-              <AlertDescription>{generateError}</AlertDescription>
-            </Alert>
-          )}
-
-          {generatedFile && (
-            <Alert variant="success">
-              <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-              <AlertTitle>Spécimen Factur-X 1.10 généré</AlertTitle>
-              <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
-                <span>
-                  Le fichier <strong>{generatedFile.filename}</strong> (PDF/A-3 + XML EN 16931) a
-                  été téléchargé.
-                </span>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={handleVerifyGeneratedSpecimen}
-                >
-                  Vérifier ce spécimen dans le validateur
-                </Button>
-              </AlertDescription>
-            </Alert>
-          )}
-
           <div className="grid gap-6 md:grid-cols-2">
             <Card>
               <CardHeader>
@@ -458,8 +434,12 @@ export function FacturXClient() {
               </CardHeader>
               <CardContent className="space-y-3 text-sm">
                 <div>
-                  <label className="mb-1 block font-medium text-slate-700">Raison sociale</label>
+                  <label htmlFor="seller-name" className="mb-1 block font-medium text-slate-700">
+                    Raison sociale
+                  </label>
                   <input
+                    id="seller-name"
+                    name="seller_name"
                     type="text"
                     required
                     value={form.seller.name}
@@ -471,10 +451,15 @@ export function FacturXClient() {
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="mb-1 block font-medium text-slate-700">
+                    <label
+                      htmlFor="seller-siren"
+                      className="mb-1 block font-medium text-slate-700"
+                    >
                       SIREN (9 chiffres)
                     </label>
                     <input
+                      id="seller-siren"
+                      name="seller_siren"
                       type="text"
                       required
                       maxLength={9}
@@ -486,10 +471,12 @@ export function FacturXClient() {
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block font-medium text-slate-700">
+                    <label htmlFor="seller-tva" className="mb-1 block font-medium text-slate-700">
                       TVA intra (optionnel)
                     </label>
                     <input
+                      id="seller-tva"
+                      name="seller_tva_intra"
                       type="text"
                       placeholder="Auto-calculée"
                       value={form.seller.tva_intra ?? ""}
@@ -504,8 +491,15 @@ export function FacturXClient() {
                   </div>
                 </div>
                 <div>
-                  <label className="mb-1 block font-medium text-slate-700">Adresse</label>
+                  <label
+                    htmlFor="seller-address-line1"
+                    className="mb-1 block font-medium text-slate-700"
+                  >
+                    Adresse
+                  </label>
                   <input
+                    id="seller-address-line1"
+                    name="seller_address_line1"
                     type="text"
                     required
                     value={form.seller.address.line1}
@@ -523,8 +517,15 @@ export function FacturXClient() {
                 </div>
                 <div className="grid grid-cols-3 gap-3">
                   <div>
-                    <label className="mb-1 block font-medium text-slate-700">Code postal</label>
+                    <label
+                      htmlFor="seller-postal-code"
+                      className="mb-1 block font-medium text-slate-700"
+                    >
+                      Code postal
+                    </label>
                     <input
+                      id="seller-postal-code"
+                      name="seller_postal_code"
                       type="text"
                       required
                       value={form.seller.address.postal_code}
@@ -541,8 +542,12 @@ export function FacturXClient() {
                     />
                   </div>
                   <div className="col-span-2">
-                    <label className="mb-1 block font-medium text-slate-700">Ville</label>
+                    <label htmlFor="seller-city" className="mb-1 block font-medium text-slate-700">
+                      Ville
+                    </label>
                     <input
+                      id="seller-city"
+                      name="seller_city"
                       type="text"
                       required
                       value={form.seller.address.city}
@@ -568,8 +573,12 @@ export function FacturXClient() {
               </CardHeader>
               <CardContent className="space-y-3 text-sm">
                 <div>
-                  <label className="mb-1 block font-medium text-slate-700">Raison sociale</label>
+                  <label htmlFor="buyer-name" className="mb-1 block font-medium text-slate-700">
+                    Raison sociale
+                  </label>
                   <input
+                    id="buyer-name"
+                    name="buyer_name"
                     type="text"
                     required
                     value={form.buyer.name}
@@ -580,10 +589,12 @@ export function FacturXClient() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block font-medium text-slate-700">
+                  <label htmlFor="buyer-siren" className="mb-1 block font-medium text-slate-700">
                     SIREN acheteur (9 chiffres)
                   </label>
                   <input
+                    id="buyer-siren"
+                    name="buyer_siren"
                     type="text"
                     required
                     maxLength={9}
@@ -595,10 +606,15 @@ export function FacturXClient() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block font-medium text-slate-700">
+                  <label
+                    htmlFor="buyer-billing-line1"
+                    className="mb-1 block font-medium text-slate-700"
+                  >
                     Adresse de facturation
                   </label>
                   <input
+                    id="buyer-billing-line1"
+                    name="buyer_billing_line1"
                     type="text"
                     required
                     value={form.buyer.billing_address.line1}
@@ -619,8 +635,15 @@ export function FacturXClient() {
                 </div>
                 <div className="grid grid-cols-3 gap-3">
                   <div>
-                    <label className="mb-1 block font-medium text-slate-700">Code postal</label>
+                    <label
+                      htmlFor="buyer-billing-postal-code"
+                      className="mb-1 block font-medium text-slate-700"
+                    >
+                      Code postal
+                    </label>
                     <input
+                      id="buyer-billing-postal-code"
+                      name="buyer_billing_postal_code"
                       type="text"
                       required
                       value={form.buyer.billing_address.postal_code}
@@ -640,8 +663,15 @@ export function FacturXClient() {
                     />
                   </div>
                   <div className="col-span-2">
-                    <label className="mb-1 block font-medium text-slate-700">Ville</label>
+                    <label
+                      htmlFor="buyer-billing-city"
+                      className="mb-1 block font-medium text-slate-700"
+                    >
+                      Ville
+                    </label>
                     <input
+                      id="buyer-billing-city"
+                      name="buyer_billing_city"
                       type="text"
                       required
                       value={form.buyer.billing_address.city}
@@ -661,8 +691,13 @@ export function FacturXClient() {
                     />
                   </div>
                 </div>
-                <label className="flex items-center gap-2 pt-1 text-slate-700">
+                <label
+                  htmlFor="has-delivery-address"
+                  className="flex items-center gap-2 pt-1 text-slate-700"
+                >
                   <input
+                    id="has-delivery-address"
+                    name="has_delivery_address"
                     type="checkbox"
                     checked={hasDeliveryAddress}
                     onChange={(e) => setHasDeliveryAddress(e.target.checked)}
@@ -672,7 +707,12 @@ export function FacturXClient() {
                 </label>
                 {hasDeliveryAddress && (
                   <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                    <label htmlFor="delivery-line1" className="sr-only">
+                      Rue de livraison
+                    </label>
                     <input
+                      id="delivery-line1"
+                      name="delivery_line1"
                       type="text"
                       placeholder="Rue de livraison"
                       value={deliveryAddress.line1}
@@ -682,7 +722,12 @@ export function FacturXClient() {
                       className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5"
                     />
                     <div className="grid grid-cols-3 gap-2">
+                      <label htmlFor="delivery-postal-code" className="sr-only">
+                        Code postal de livraison
+                      </label>
                       <input
+                        id="delivery-postal-code"
+                        name="delivery_postal_code"
                         type="text"
                         placeholder="CP"
                         value={deliveryAddress.postal_code}
@@ -691,7 +736,12 @@ export function FacturXClient() {
                         }
                         className="rounded-lg border border-slate-300 bg-white px-3 py-1.5"
                       />
+                      <label htmlFor="delivery-city" className="sr-only">
+                        Ville de livraison
+                      </label>
                       <input
+                        id="delivery-city"
+                        name="delivery_city"
                         type="text"
                         placeholder="Ville"
                         value={deliveryAddress.city}
@@ -713,8 +763,12 @@ export function FacturXClient() {
             </CardHeader>
             <CardContent className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
               <div>
-                <label className="mb-1 block font-medium text-slate-700">Numéro de facture</label>
+                <label htmlFor="invoice-number" className="mb-1 block font-medium text-slate-700">
+                  Numéro de facture
+                </label>
                 <input
+                  id="invoice-number"
+                  name="invoice_number"
                   type="text"
                   required
                   value={form.invoice_number}
@@ -723,8 +777,12 @@ export function FacturXClient() {
                 />
               </div>
               <div>
-                <label className="mb-1 block font-medium text-slate-700">Date d&apos;émission</label>
+                <label htmlFor="issue-date" className="mb-1 block font-medium text-slate-700">
+                  Date d&apos;émission
+                </label>
                 <input
+                  id="issue-date"
+                  name="issue_date"
                   type="date"
                   required
                   value={form.issue_date}
@@ -733,8 +791,12 @@ export function FacturXClient() {
                 />
               </div>
               <div>
-                <label className="mb-1 block font-medium text-slate-700">Date d&apos;échéance</label>
+                <label htmlFor="due-date" className="mb-1 block font-medium text-slate-700">
+                  Date d&apos;échéance
+                </label>
                 <input
+                  id="due-date"
+                  name="due_date"
                   type="date"
                   required
                   value={form.due_date}
@@ -743,10 +805,15 @@ export function FacturXClient() {
                 />
               </div>
               <div>
-                <label className="mb-1 block font-medium text-slate-700">
+                <label
+                  htmlFor="operation-nature"
+                  className="mb-1 block font-medium text-slate-700"
+                >
                   Nature de l&apos;opération
                 </label>
                 <select
+                  id="operation-nature"
+                  name="operation_nature"
                   value={form.operation_nature}
                   onChange={(e) =>
                     setForm({
@@ -762,8 +829,13 @@ export function FacturXClient() {
                 </select>
               </div>
               <div className="sm:col-span-2 lg:col-span-4">
-                <label className="flex items-center gap-2 text-slate-700">
+                <label
+                  htmlFor="tva-sur-debits"
+                  className="flex items-center gap-2 text-slate-700"
+                >
                   <input
+                    id="tva-sur-debits"
+                    name="tva_sur_debits"
                     type="checkbox"
                     checked={form.tva_sur_debits}
                     onChange={(e) => setForm({ ...form, tva_sur_debits: e.target.checked })}
@@ -790,10 +862,15 @@ export function FacturXClient() {
                   className="grid gap-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3 sm:grid-cols-12 sm:items-end"
                 >
                   <div className="sm:col-span-5">
-                    <label className="mb-1 block text-xs font-medium text-slate-700">
+                    <label
+                      htmlFor={`line-${idx}-description`}
+                      className="mb-1 block text-xs font-medium text-slate-700"
+                    >
                       Désignation
                     </label>
                     <input
+                      id={`line-${idx}-description`}
+                      name={`line_${idx}_description`}
                       type="text"
                       required
                       value={line.description}
@@ -802,8 +879,15 @@ export function FacturXClient() {
                     />
                   </div>
                   <div className="sm:col-span-2">
-                    <label className="mb-1 block text-xs font-medium text-slate-700">Qté</label>
+                    <label
+                      htmlFor={`line-${idx}-quantity`}
+                      className="mb-1 block text-xs font-medium text-slate-700"
+                    >
+                      Qté
+                    </label>
                     <input
+                      id={`line-${idx}-quantity`}
+                      name={`line_${idx}_quantity`}
                       type="number"
                       min="0.01"
                       step="0.01"
@@ -814,8 +898,15 @@ export function FacturXClient() {
                     />
                   </div>
                   <div className="sm:col-span-2">
-                    <label className="mb-1 block text-xs font-medium text-slate-700">PU HT (€)</label>
+                    <label
+                      htmlFor={`line-${idx}-unit-price`}
+                      className="mb-1 block text-xs font-medium text-slate-700"
+                    >
+                      PU HT (€)
+                    </label>
                     <input
+                      id={`line-${idx}-unit-price`}
+                      name={`line_${idx}_unit_price`}
                       type="number"
                       min="0"
                       step="0.01"
@@ -826,8 +917,15 @@ export function FacturXClient() {
                     />
                   </div>
                   <div className="sm:col-span-2">
-                    <label className="mb-1 block text-xs font-medium text-slate-700">TVA</label>
+                    <label
+                      htmlFor={`line-${idx}-vat`}
+                      className="mb-1 block text-xs font-medium text-slate-700"
+                    >
+                      TVA
+                    </label>
                     <select
+                      id={`line-${idx}-vat`}
+                      name={`line_${idx}_vat`}
                       value={line.vat_rate}
                       onChange={(e) =>
                         updateLine(idx, {
@@ -858,7 +956,7 @@ export function FacturXClient() {
               ))}
 
               <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-200 pt-4">
-                <div className="flex gap-6 text-sm text-slate-700">
+                <div className="tabular-nums flex flex-wrap gap-6 text-sm text-slate-700">
                   <span>
                     Total HT : <strong>{totals.ht} €</strong>
                   </span>
@@ -870,7 +968,7 @@ export function FacturXClient() {
                   </span>
                 </div>
 
-                <Button type="submit" disabled={generating}>
+                <Button type="submit" variant="primary" disabled={generating}>
                   {generating ? (
                     <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                   ) : (
@@ -881,6 +979,35 @@ export function FacturXClient() {
               </div>
             </CardContent>
           </Card>
+
+          {generateError && (
+            <Alert variant="destructive">
+              <XCircle className="h-4 w-4" aria-hidden="true" />
+              <AlertTitle>Génération impossible</AlertTitle>
+              <AlertDescription>{generateError}</AlertDescription>
+            </Alert>
+          )}
+
+          {generatedFile && (
+            <Alert variant="success">
+              <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+              <AlertTitle>Spécimen Factur-X 1.10 généré</AlertTitle>
+              <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+                <span>
+                  Le fichier <strong>{generatedFile.filename}</strong> (PDF/A-3 + XML EN 16931) a
+                  été téléchargé.
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={handleVerifyGeneratedSpecimen}
+                >
+                  Vérifier ce spécimen dans le validateur
+                </Button>
+              </AlertDescription>
+            </Alert>
+          )}
         </form>
       </TabsContent>
     </Tabs>

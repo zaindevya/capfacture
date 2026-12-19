@@ -1,8 +1,17 @@
 "use client";
 
 import { useRef, useState } from "react";
+import {
+  AlertCircle,
+  FileSpreadsheet,
+  Loader2,
+  PlayCircle,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+  UploadCloud,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, FileSpreadsheet, Loader2, Lock, UploadCloud } from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -79,16 +88,7 @@ export function CsvDropzone() {
   return (
     <div className="space-y-4">
       <div
-        role="button"
-        tabIndex={0}
-        aria-label="Zone de dépôt de fichier clients (.csv, .xlsx, .xls, 25 Mo maximum)"
         onClick={() => !isUploading && inputRef.current?.click()}
-        onKeyDown={(e) => {
-          if ((e.key === "Enter" || e.key === " ") && !isUploading) {
-            e.preventDefault();
-            inputRef.current?.click();
-          }
-        }}
         onDragOver={(e) => {
           e.preventDefault();
           if (!isUploading) setIsDragging(true);
@@ -104,10 +104,10 @@ export function CsvDropzone() {
           }
         }}
         className={cn(
-          "group relative flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-6 py-12 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2",
+          "group relative flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed bg-white px-6 py-11 text-center shadow-lg shadow-slate-900/[0.04] transition-all",
           isDragging
-            ? "border-blue-700 bg-blue-50/70"
-            : "border-slate-300 bg-white hover:border-blue-600 hover:bg-slate-50/60",
+            ? "border-blue-600 bg-blue-50/70 ring-4 ring-blue-600/10"
+            : "border-slate-300 hover:border-blue-500 hover:bg-slate-50/40",
           isUploading && "cursor-wait opacity-80"
         )}
       >
@@ -115,6 +115,7 @@ export function CsvDropzone() {
           ref={inputRef}
           type="file"
           accept=".csv,.xlsx,.xls"
+          aria-label="Sélectionner un fichier clients (.csv, .xlsx, .xls)"
           className="sr-only"
           disabled={isUploading}
           onChange={(e) => {
@@ -126,7 +127,7 @@ export function CsvDropzone() {
           }}
         />
 
-        <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-blue-50 text-blue-700">
+        <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-blue-700 ring-1 ring-blue-100 transition-transform group-hover:scale-105">
           {isUploading ? (
             <Loader2 className="h-7 w-7 animate-spin" aria-hidden="true" />
           ) : (
@@ -140,12 +141,21 @@ export function CsvDropzone() {
             : "Glissez-déposez votre fichier clients ici"}
         </p>
         <p className="mt-1.5 text-sm text-slate-600">
-          Formats acceptés : <span className="font-medium text-slate-800">.csv, .xlsx, .xls</span>{" "}
-          (25 Mo maximum)
+          Formats acceptés :{" "}
+          <span className="font-medium text-slate-800">.csv, .xlsx, .xls</span> (25&nbsp;Mo
+          maximum)
         </p>
 
         <div className="mt-5">
-          <Button type="button" variant="primary" disabled={isUploading} tabIndex={-1}>
+          <Button
+            type="button"
+            variant="primary"
+            disabled={isUploading}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (!isUploading) inputRef.current?.click();
+            }}
+          >
             <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
             {isUploading ? "Analyse en cours…" : "Choisir un fichier sur mon ordinateur"}
           </Button>
@@ -153,28 +163,36 @@ export function CsvDropzone() {
       </div>
 
       <div className="flex justify-center">
-        <Button
+        <button
           type="button"
-          variant="ghost"
-          size="sm"
           disabled={isUploading}
           onClick={() => void handleSampleTest()}
-          className="text-slate-700 underline-offset-4 hover:underline"
+          className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50/80 px-4 py-2 text-sm font-medium text-blue-800 shadow-2xs transition-colors hover:bg-blue-100/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2 disabled:opacity-50"
         >
-          Tester avec un fichier exemple (8 clients fictifs)
-        </Button>
+          <PlayCircle className="h-4 w-4 shrink-0 text-blue-700" aria-hidden="true" />
+          Essayer en 1 clic avec un fichier exemple (8 clients fictifs)
+        </button>
       </div>
 
-      <div className="space-y-1 text-center text-xs leading-relaxed text-slate-600">
-        <p>
+      <div className="space-y-2.5 pt-1 text-center">
+        <p className="text-xs leading-relaxed text-slate-600">
           Aucune donnée sensible requise : seules les colonnes Raison sociale, SIREN/SIRET et TVA
           suffisent (inutile d&apos;inclure e-mails, téléphones ou IBAN).
         </p>
-        <p className="flex items-center justify-center gap-1.5 font-medium">
-          <Lock className="h-3.5 w-3.5 shrink-0 text-emerald-700" aria-hidden="true" />
-          Hébergé en France / UE · Suppression automatique sous 24h (ou immédiate en 1 clic) · Sans
-          création de compte
-        </p>
+        <div className="flex flex-wrap items-center justify-center gap-2 text-xs font-medium text-slate-700">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1">
+            <ShieldCheck className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
+            Hébergé en France (Paris)
+          </span>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1">
+            <Trash2 className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
+            Purge auto 24h (ou 1 clic)
+          </span>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1">
+            <Sparkles className="h-3.5 w-3.5 text-blue-700" aria-hidden="true" />
+            Aperçu gratuit 15 lignes · Sans compte
+          </span>
+        </div>
       </div>
 
       {error && (

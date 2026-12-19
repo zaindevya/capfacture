@@ -55,13 +55,13 @@ CapFacture bridges this gap ahead of the legal deadline. It enables business own
 
 ### Small & Medium-Sized Businesses (TPE / PME)
 *1 to 50 employees, currently invoicing with Word, Excel, or legacy software.*
-- **Frictionless Entry:** Upload a client spreadsheet or sample PDF invoice with no account creation required.
+- **Frictionless Entry:** Upload a client spreadsheet or sample PDF invoice with no account creation required, or test immediately with zero data exposure using the built-in synthetic sample file, interactive preview, and example PDF audit.
 - **Immediate Free Preview:** Receive cleaned results for the **first 15 client rows** and **1 complete PDF invoice audit** at no cost.
-- **One-Time Unlock:** Unlock the full cleaned client file, national directory batch exports, and complete audit report via a single payment (**€79 – €149 excl. VAT**).
+- **One-Time Unlock:** Unlock the full cleaned client file, national directory batch exports, and complete audit report via a single payment (**€79 excl. VAT** per file).
 
 ### Accounting Firms (*Cabinets d'Expertise Comptable*)
 *Managing 30 to 300 SME/TPE client portfolios ahead of September 2027.*
-- **Cabinet Pack:** Subscribe once (**€299 – €499 excl. VAT**, valid through October 2027) to manage isolated folders for each client.
+- **Cabinet Pack:** Subscribe once (**€299 excl. VAT**, valid through October 31, 2027) to manage isolated folders for each client.
 - **Industrialized Preparation:** Clean client directories in bulk, prepare national directory checks, and audit client invoice templates across the entire portfolio.
 - **White-Label Reporting:** Export professional PDF audit reports branded with the accounting firm's own logo and contact details for direct delivery to clients.
 
@@ -70,7 +70,7 @@ CapFacture bridges this gap ahead of the legal deadline. It enables business own
 ## 6. Data Protection & Sovereignty Commitments
 
 - **European Hosting:** All application infrastructure, temporary storage, and AI processing remain strictly within the European Union (France).
-- **Automatic 24-Hour Purge:** Every uploaded client file and PDF invoice is automatically and permanently deleted within **24 hours**.
+- **Automatic 24-Hour Purge & 1-Click Deletion:** Every uploaded client file and PDF invoice is automatically and permanently deleted within **24 hours**, and users can trigger **immediate 1-click deletion** at any time.
 - **Zero AI Training:** Customer data and invoice payloads are never used to train AI models.
 
 ---

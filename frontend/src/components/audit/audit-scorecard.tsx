@@ -53,24 +53,59 @@ function RuleSection({
 export function AuditScorecard({ evaluation }: { evaluation: AuditRuleEvaluation }) {
   const rules2027 = evaluation.rules.filter((r) => r.category === "MENTIONS_2027");
   const rulesB2B = evaluation.rules.filter((r) => r.category === "MENTIONS_B2B");
+  const clampedScore = Math.max(0, Math.min(100, evaluation.overall_score));
+  const radius = 22;
+  const circumference = 2 * Math.PI * radius;
+  const strokeDashoffset = circumference - (clampedScore / 100) * circumference;
 
   return (
     <div className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-4">
         <Card>
-          <CardContent className="pt-6">
-            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-              Indice de préparation
-            </p>
-            <p className="mt-1 text-3xl font-bold text-blue-800">
-              {evaluation.overall_score}/100
-            </p>
+          <CardContent className="flex items-center justify-between gap-3 pt-6">
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                Indice de préparation
+              </p>
+              <p className="tabular-nums mt-1 text-3xl font-bold text-blue-800">
+                {evaluation.overall_score}/100
+              </p>
+            </div>
+            <svg
+              width="56"
+              height="56"
+              viewBox="0 0 56 56"
+              className="-rotate-90 shrink-0"
+              aria-hidden="true"
+            >
+              <circle
+                cx="28"
+                cy="28"
+                r={radius}
+                fill="none"
+                stroke="#e2e8f0"
+                strokeWidth="5"
+              />
+              <circle
+                cx="28"
+                cy="28"
+                r={radius}
+                fill="none"
+                stroke="#1d4ed8"
+                strokeWidth="5"
+                strokeLinecap="round"
+                strokeDasharray={circumference}
+                strokeDashoffset={strokeDashoffset}
+              />
+            </svg>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="pt-6">
             <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Conformes</p>
-            <p className="mt-1 text-3xl font-bold text-emerald-700">{evaluation.green_count}</p>
+            <p className="tabular-nums mt-1 text-3xl font-bold text-emerald-700">
+              {evaluation.green_count}
+            </p>
           </CardContent>
         </Card>
         <Card>
@@ -78,7 +113,9 @@ export function AuditScorecard({ evaluation }: { evaluation: AuditRuleEvaluation
             <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
               À vérifier
             </p>
-            <p className="mt-1 text-3xl font-bold text-amber-700">{evaluation.amber_count}</p>
+            <p className="tabular-nums mt-1 text-3xl font-bold text-amber-700">
+              {evaluation.amber_count}
+            </p>
           </CardContent>
         </Card>
         <Card>
@@ -86,7 +123,9 @@ export function AuditScorecard({ evaluation }: { evaluation: AuditRuleEvaluation
             <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
               Non conformes
             </p>
-            <p className="mt-1 text-3xl font-bold text-red-700">{evaluation.red_count}</p>
+            <p className="tabular-nums mt-1 text-3xl font-bold text-red-700">
+              {evaluation.red_count}
+            </p>
           </CardContent>
         </Card>
       </div>

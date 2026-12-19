@@ -1,6 +1,6 @@
 # Technical Conception Document (TCD) — CapFacture
 
-**Version:** 1.0  
+**Version:** 1.1  
 **Date:** December 19, 2026  
 **Upstream Reference:** [02-software-requirements.md](02-software-requirements.md) (`SWE-*`)
 
@@ -66,7 +66,7 @@ flowchart TB
 ## 3. Detailed Component Design
 
 ### 3.1 Module M1: CSV Cleaner & DINUM Engine (`SWE-CLN-001`..`006`)
-1. **Encoding & Delimiter Sanitizer**: Use `polars` for CSV/tabular processing and `fastexcel` (`calamine`) alongside `polars` for `.xls` + `.xlsx` workbook parsing. Probe `UTF-8-BOM`, then `UTF-8`, fallback `CP1252` / `ISO-8859-1`. Sniff delimiter from `{',', ';', '\t', '|'}` over first 20 lines.
+1. **Encoding & Delimiter Sanitizer**: Use `polars` for CSV/tabular processing and `fastexcel` (`calamine`) alongside `polars` for `.xls` + `.xlsx` workbook parsing (up to `25 MB`). Probe `UTF-8-BOM`, then `UTF-8`, fallback `CP1252` / `ISO-8859-1`. Sniff delimiter from `{',', ';', '\t', '|'}` over first 20 lines.
 2. **Scientific Notation & Padding**: Match `^\d+[.,]\d+[eE]\+\d+$` → parse `Decimal` → format integer string → zero-pad SIREN to 9, SIRET to 14; flag `APPROXIMATE_SIRET`. Because Excel-truncated cells lose trailing digits, `APPROXIMATE_SIRET` rows MUST NOT be queried by SIREN/SIRET directly; route them to Step 5 (Fuzzy Matching, `SWE-CLN-005`) using company name + postal code, retaining the surviving significant digit prefix as a tie-breaker.
 3. **Checksums**:
    - **Luhn**: Standard mod-10 on 9-digit SIREN / 14-digit SIRET.
@@ -83,7 +83,7 @@ flowchart TB
 4. **Two-Phase Free-Tier Quota Protection & AIMD 5 req/s Token-Bucket State Machine** (DINUM hard limits: **7 req/s per IP**, **30 req/s per ASN**):
    - **Phase 1 (100% local, immediate)**: Encoding/delimiter parsing, scientific notation/padding, Luhn/La Poste checksums, TVA validation/computation, and duplicate detection run on `100%` of rows immediately, populating `jobs.total_rows` and `jobs.summary_stats`.
    - **Phase 2 (DINUM gating)**: For unpaid anonymous jobs (`is_unlocked = FALSE`), DINUM API calls (direct lookup + fuzzy match) are strictly capped to the first `15` rows, after which the job transitions to `status = 'PARTIAL_FREE'`. Rows `16+` are enriched only after `is_unlocked = TRUE` (Stripe `checkout.session.completed` webhook or active Cabinet Pack), which re-enqueues the worker to enrich remaining rows and transition to `COMPLETED`.
-   - **Establishment-Level SIRET Status Check**: When a 14-digit SIRET is supplied, check the establishment-level `etat_administratif` (from the matching entry in `matching_etablissements` / `siege`) in addition to the legal unit's `etat_administratif`, flagging `CLOSED_ENTITY` if either the legal unit (`"C"`) or the specific establishment (`"F"`) is closed.
+   - **Establishment-Level SIRET Status & Compliance Hardening**: When a 14-digit SIRET is supplied, check the establishment-level `etat_administratif` (from the matching entry in `matching_etablissements` / `siege`) in addition to the legal unit's `etat_administratif`, flagging closed legal units as `CLOSED_ENTITY`, closed establishments under an active legal unit as `ESTABLISHMENT_CLOSED`, and missing establishments as `ESTABLISHMENT_NOT_FOUND`. Detect `SIREN_SIRET_MISMATCH`, `INVALID_TVA`, `TVA_SIREN_MISMATCH`, and `AMBIGUOUS_MATCH` (tied fuzzy candidates).
    - All outbound DINUM requests MUST include a descriptive `User-Agent` header (e.g., `CapFacture-Preflight/0.1 (contact@capfacture.fr)`). A Luhn-valid SIREN returning `0` results (`results: []`) preserves user data and is tagged `NOT_FOUND_OR_NON_DIFFUSIBLE` (never `INVALID_SIREN`).
    - The IP limit is under our control: start at `5.0 req/s`, additive increase `+0.1` per success, ceiling `6.5 req/s` (≥7% headroom below 7 req/s).
    - The ASN limit (30 req/s) is shared with neighboring tenants on the same hosting ASN and **cannot be pre-empted** locally; it surfaces only as HTTP `429`. Mitigation = honor `Retry-After` + multiplicative decrease + 30-day `sirene_cache`.
@@ -371,16 +371,27 @@ Layer 2 deletes any object orphaned by a Layer 1 failure (crash, DB rollback). C
 
 | Method | Path | Auth | Request / Response Shape | Status Codes |
 | :--- | :--- | :--- | :--- | :--- |
-| `POST` | `/api/v1/jobs/csv` | Cookie / JWT | Multipart `.csv/.xlsx` → `{"job_id": "uuid"}` | `202`, `400`, `413` |
-| `GET` | `/api/v1/jobs/{id}/events` | Cookie / JWT | SSE `{"progress": 45, "processed_rows": 450, "total_rows": 1000, "status": "RUNNING", "eta_seconds": 12}` (`status` ∈ `PENDING \| RUNNING \| PARTIAL_FREE \| COMPLETED \| FAILED`) | `200`, `404`, `410` |
-| `GET` | `/api/v1/jobs/{id}/preview` | Cookie / JWT | `{"status": "PARTIAL_FREE", "rows": [...], "total_rows": 500, "summary_stats": {...}, "is_unlocked": false}` (15 DINUM-enriched rows + 100%-row local summary if locked) | `200`, `404`, `410` |
-| `GET` | `/api/v1/jobs/{id}/export` | Cookie / JWT | Full CSV/Excel or M2 `.txt` ZIP | `200`, `402`, `404`, `410` |
-| `POST` | `/api/v1/jobs/{id}/annuaire-import` | Cookie / JWT | Multipart Chorus Pro CSV → `{"matched": 420}` | `200`, `400`, `402` |
-| `POST` | `/api/v1/jobs/pdf-audit` | Cookie / JWT | Multipart `.pdf` → `{"job_id": "uuid"}` | `202`, `400` |
-| `POST` | `/api/v1/facturx/generate` | Cookie / JWT | Structured invoice JSON → PDF/A-3 stream | `200`, `422` |
-| `POST` | `/api/v1/facturx/validate` | Cookie / JWT | Multipart `.pdf` → `{"valid": false, "errors": [...]}` | `200`, `422` |
-| `POST` | `/api/v1/auth/magic-link` | Public | `{"email": "..."}` → sends 15-min Brevo link | `202` |
-| `POST` | `/api/v1/webhooks/stripe` | Stripe-Sig | Signed `checkout.session.completed` → sets `is_unlocked = TRUE` and re-enqueues DINUM enrichment for rows `16+` on `PARTIAL_FREE` jobs (or activates Cabinet Pack) | `200`, `400` |
+| `GET` | `/health` | Public | `{"status": "ok", "database": "ok"}` | `200`, `503` |
+| `POST` | `/api/v1/jobs/csv` | Cookie / JWT | Multipart `.csv/.xlsx/.xls` (`<= 25 MB`) → `{"job_id": "uuid"}` | `202`, `400`, `413`, `429` |
+| `GET` | `/api/v1/jobs/{id}/events` | Cookie / JWT | SSE `{"progress": 45, "processed_rows": 450, "total_rows": 1000, "status": "RUNNING", "eta_seconds": 12}` | `200`, `404`, `410` |
+| `GET` | `/api/v1/jobs/{id}/preview` | Cookie / JWT | `{"status": "PARTIAL_FREE", "rows": [...], "total_rows": 500, "summary_stats": {...}, "is_unlocked": false}` | `200`, `404`, `410` |
+| `GET` | `/api/v1/jobs/{id}/export` | Cookie / JWT | Full CSV/Excel or M2 `.txt` ZIP (`format=csv\|xlsx\|annuaire_txt`) | `200`, `402`, `404`, `410` |
+| `POST` | `/api/v1/jobs/{id}/annuaire-import` | Cookie / JWT | Multipart Chorus Pro CSV → `{"matched": 420}` | `200`, `400`, `402`, `404` |
+| `DELETE` | `/api/v1/jobs/{id}` | Cookie / JWT | Immediate 1-click GDPR purge of S3 objects + DB rows | `204`, `404` |
+| `POST` | `/api/v1/jobs/pdf-audit` | Cookie / JWT | Multipart `.pdf` (`<= 10 MB`, `<= 20` pages) → `{"job_id": "uuid"}` | `202`, `400`, `402`, `429` |
+| `GET` | `/api/v1/jobs/{id}/audit` | Cookie / JWT | Structured JSON scorecard (`overall_score`, `rules[]`, `status`) | `200`, `404`, `410` |
+| `GET` | `/api/v1/jobs/{id}/audit/report` | Cookie / JWT | White-label or standard PDF audit report stream | `200`, `404`, `409`, `410` |
+| `POST` | `/api/v1/facturx/generate` | Cookie / JWT | Structured invoice JSON → PDF/A-3 stream | `200`, `422`, `429` |
+| `POST` | `/api/v1/facturx/validate` | Cookie / JWT | Multipart `.pdf` / `.xml` → `{"valid": false, "errors": [...]}` | `200`, `422`, `429` |
+| `POST` | `/api/v1/billing/checkout` | Cookie / JWT | `{"tier": "SME_UNLOCK" \| "CABINET_PASS", "job_id"?: "uuid"}` → `{"checkout_url": "..."}` | `200`, `401`, `404`, `409`, `503` |
+| `POST` | `/api/v1/webhooks/stripe` | Stripe-Sig | Signed `checkout.session.completed` / `async_payment_succeeded` | `200`, `400`, `500` |
+| `POST` | `/api/v1/auth/magic-link` | Public | `{"email": "..."}` → sends 15-min Brevo link | `202`, `429` |
+| `POST` | `/api/v1/auth/verify` | Public | `{"token": "..."}` → sets HttpOnly JWT cookie | `200`, `400`, `401` |
+| `GET` | `/api/v1/auth/me` | JWT | Current user & workspace (`pass_tier`, `has_logo`, `expires_at`) | `200`, `401` |
+| `POST` | `/api/v1/auth/logout` | JWT | Clears Cabinet auth cookie | `200` |
+| `GET` | `/api/v1/cabinet/folders` | JWT (Cabinet) | List isolated client folders + recent 24h jobs | `200`, `401`, `403` |
+| `POST` | `/api/v1/cabinet/folders` | JWT (Cabinet) | Create isolated client folder (`company_name`, `siren`?) | `201`, `401`, `403`, `422` |
+| `POST` | `/api/v1/cabinet/workspace/branding` | JWT (Cabinet) | Multipart PNG/JPEG logo (`<= 2 MB`) → `capfacture-branding` S3 | `200`, `400`, `401`, `403` |
 
 ### 5.1 End-to-End Job Lifecycle (`jobs.status`)
 
@@ -433,16 +444,16 @@ stateDiagram-v2
 | `SWE-ANN-001` | `cleaner` (M2) | `clean_rows` | `GET /api/v1/jobs/{id}/export` | Unit |
 | `SWE-ANN-002` | `cleaner` (M2) | `clean_rows` | `POST /api/v1/jobs/{id}/annuaire-import` | Integration |
 | `SWE-AUD-001` | `auditor` (M3) | `jobs`, `audit_reports` | `POST /api/v1/jobs/pdf-audit` | Integration |
-| `SWE-AUD-002` | `auditor` (M3) | `audit_reports` | `POST /api/v1/jobs/pdf-audit` | Unit |
+| `SWE-AUD-002` | `auditor` (M3) | `audit_reports` | `GET /api/v1/jobs/{id}/audit`, `GET /api/v1/jobs/{id}/audit/report` | Unit |
 | `SWE-FTX-001` | `facturx` (M4) | `jobs` | `POST /api/v1/facturx/generate` | Integration |
 | `SWE-FTX-002` | `facturx` (M4) | `jobs` | `POST /api/v1/facturx/validate` | Unit |
-| `SWE-WRK-001` | `api` (M5) | `jobs`, `stripe_events` | `POST /api/v1/webhooks/stripe` | Integration |
-| `SWE-WRK-002` | `api` (M5) | `workspaces`, `users`, `client_folders` | `POST /api/v1/auth/magic-link` | Integration |
+| `SWE-WRK-001` | `api` (M5) | `jobs`, `stripe_events` | `POST /api/v1/billing/checkout`, `POST /api/v1/webhooks/stripe` | Integration |
+| `SWE-WRK-002` | `api` (M5) | `workspaces`, `users`, `client_folders` | `POST /api/v1/auth/magic-link`, `/api/v1/cabinet/*` | Integration |
 | `SWE-NFR-001` | `frontend` / `api` | — | All endpoints | Manual |
 | `SWE-NFR-002` | `api` | `jobs` | `GET /api/v1/jobs/{id}/events` | Integration |
 | `SWE-NFR-003` | `infra` | — | `/health` | Manual |
 | `SWE-NFR-004` | `frontend` | — | — | Manual |
-| `SWE-SEC-001` | `worker` / `infra` | `jobs` | All endpoints | Integration |
+| `SWE-SEC-001` | `worker` / `infra` | `jobs` | `DELETE /api/v1/jobs/{id}`, hourly purge + S3 lifecycle | Integration |
 | `SWE-SEC-002` | `api` | `workspaces`, `jobs` | All endpoints | Security Audit |
 
 ## Production Hardening Addendum (Pre-Prod Audit)

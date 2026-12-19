@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, Eye } from "lucide-react";
 
@@ -121,10 +122,14 @@ const SAMPLE_EVALUATION: AuditRuleEvaluation = {
   ],
 };
 
+export const metadata: Metadata = {
+  title: "Exemple d'audit de facture PDF",
+};
+
 export default function AuditFactureExemplePage() {
   return (
     <div className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5">
+      <div className="flex flex-col justify-between gap-4 border-b border-slate-200 pb-5 sm:flex-row sm:items-center">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
             Exemple d&apos;audit de conformité
@@ -135,7 +140,7 @@ export default function AuditFactureExemplePage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex shrink-0 flex-wrap items-center gap-2.5 sm:flex-nowrap">
           <Button asChild variant="outline" size="sm">
             <Link href="/audit-facture">
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />

@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, FileText, Loader2, Lock, UploadCloud } from "lucide-react";
+import { AlertCircle, Eye, FileText, Loader2, Lock, UploadCloud } from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -84,16 +84,7 @@ export function PdfDropzone() {
   return (
     <div className="space-y-4">
       <div
-        role="button"
-        tabIndex={0}
-        aria-label="Zone de dépôt de facture PDF (.pdf, 10 Mo et 20 pages maximum)"
         onClick={() => !isUploading && inputRef.current?.click()}
-        onKeyDown={(e) => {
-          if ((e.key === "Enter" || e.key === " ") && !isUploading) {
-            e.preventDefault();
-            inputRef.current?.click();
-          }
-        }}
         onDragOver={(e) => {
           e.preventDefault();
           if (!isUploading) setIsDragging(true);
@@ -109,10 +100,10 @@ export function PdfDropzone() {
           }
         }}
         className={cn(
-          "group relative flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-6 py-12 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2",
+          "group relative flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed bg-white px-6 py-11 text-center shadow-lg shadow-slate-900/[0.04] transition-all",
           isDragging
-            ? "border-blue-700 bg-blue-50/70"
-            : "border-slate-300 bg-white hover:border-blue-600 hover:bg-slate-50/60",
+            ? "border-blue-600 bg-blue-50/70 ring-4 ring-blue-600/10"
+            : "border-slate-300 hover:border-blue-500 hover:bg-slate-50/40",
           isUploading && "cursor-wait opacity-80"
         )}
       >
@@ -120,6 +111,7 @@ export function PdfDropzone() {
           ref={inputRef}
           type="file"
           accept=".pdf,application/pdf"
+          aria-label="Sélectionner une facture PDF (.pdf, 10 Mo et 20 pages maximum)"
           className="sr-only"
           disabled={isUploading}
           onChange={(e) => {
@@ -150,7 +142,15 @@ export function PdfDropzone() {
         </p>
 
         <div className="mt-5">
-          <Button type="button" variant="primary" disabled={isUploading} tabIndex={-1}>
+          <Button
+            type="button"
+            variant="primary"
+            disabled={isUploading}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (!isUploading) inputRef.current?.click();
+            }}
+          >
             <FileText className="h-4 w-4" aria-hidden="true" />
             {isUploading ? "Audit en cours…" : "Choisir un fichier PDF"}
           </Button>
@@ -158,14 +158,13 @@ export function PdfDropzone() {
       </div>
 
       <div className="flex justify-center">
-        <Button
-          asChild
-          variant="ghost"
-          size="sm"
-          className="text-slate-700 underline-offset-4 hover:underline"
+        <Link
+          href="/audit-facture/exemple"
+          className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50/80 px-4 py-2 text-sm font-medium text-blue-800 shadow-2xs transition-colors hover:bg-blue-100/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2"
         >
-          <Link href="/audit-facture/exemple">Voir un exemple d&apos;audit de facture</Link>
-        </Button>
+          <Eye className="h-4 w-4 shrink-0 text-blue-700" aria-hidden="true" />
+          Voir un exemple d&apos;audit de facture
+        </Link>
       </div>
 
       <div className="space-y-1 text-center text-xs leading-relaxed text-slate-600">

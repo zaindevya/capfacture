@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -55,29 +55,57 @@ export default function CabinetDashboardPage() {
     return new URLSearchParams(window.location.search).get("payment") === "success";
   });
 
+  const loadCabinet = useCallback(async () => {
+    try {
+      const me = await getAuthMe();
+      setAuth(me);
+      setError(null);
+      if (me.workspace.is_cabinet_active) {
+        const list = await listClientFolders();
+        setFolders(list);
+      }
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        router.replace("/connexion");
+        return;
+      }
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : "Impossible de joindre le serveur de votre Espace Cabinet. Vérifiez votre connexion et réessayez."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [router]);
+
   useEffect(() => {
     let active = true;
-    async function load() {
-      try {
-        const me = await getAuthMe();
+    getAuthMe()
+      .then(async (me) => {
         if (!active) return;
         setAuth(me);
+        setError(null);
         if (me.workspace.is_cabinet_active) {
           const list = await listClientFolders();
           if (active) setFolders(list);
         }
-      } catch (err) {
+      })
+      .catch((err: unknown) => {
         if (!active) return;
         if (err instanceof ApiError && err.status === 401) {
           router.replace("/connexion");
           return;
         }
-        setError(err instanceof ApiError ? err.message : "Impossible de charger votre espace.");
-      } finally {
+        setError(
+          err instanceof ApiError
+            ? err.message
+            : "Impossible de joindre le serveur de votre Espace Cabinet. Vérifiez votre connexion et réessayez."
+        );
+      })
+      .finally(() => {
         if (active) setLoading(false);
-      }
-    }
-    void load();
+      });
     return () => {
       active = false;
     };
@@ -171,7 +199,43 @@ export default function CabinetDashboardPage() {
   }
 
   if (!auth) {
-    return null;
+    return (
+      <div className="mx-auto max-w-lg px-4 py-16 sm:px-6">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg">Espace Cabinet indisponible</CardTitle>
+            <CardDescription>
+              Nous n&apos;avons pas pu charger votre session cabinet pour le moment.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {error && (
+              <Alert variant="destructive">
+                <AlertCircle className="h-4 w-4" aria-hidden="true" />
+                <AlertTitle>Connexion impossible</AlertTitle>
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            )}
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Button
+                type="button"
+                variant="primary"
+                onClick={() => {
+                  setLoading(true);
+                  setError(null);
+                  void loadCabinet();
+                }}
+              >
+                Réessayer
+              </Button>
+              <Button asChild variant="outline">
+                <Link href="/connexion">Se connecter à l&apos;Espace Cabinet</Link>
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
   }
 
   const isActive = auth.workspace.is_cabinet_active;
@@ -429,16 +493,29 @@ export default function CabinetDashboardPage() {
                             const isPdf = job.job_type === "PDF_AUDIT";
                             const href = isPdf ? `/audit-facture/${job.id}` : `/jobs/${job.id}`;
                             const label = isPdf
-                              ? `Audit PDF (${job.total_rows} page${job.total_rows > 1 ? "s" : ""}) — ${job.status}`
-                              : `${job.total_rows} lignes — ${job.status}`;
+                              ? `Audit PDF (${job.total_rows} page${job.total_rows > 1 ? "s" : ""})`
+                              : `${job.total_rows} lignes`;
+                            const statusBadge =
+                              job.status === "COMPLETED"
+                                ? { label: "Terminé", variant: "success" as const }
+                                : job.status === "PARTIAL_FREE"
+                                  ? { label: "Aperçu gratuit", variant: "info" as const }
+                                  : job.status === "RUNNING"
+                                    ? { label: "En cours", variant: "info" as const }
+                                    : job.status === "FAILED"
+                                      ? { label: "Erreur", variant: "danger" as const }
+                                      : { label: "En attente", variant: "default" as const };
                             return (
-                              <li key={job.id} className="flex items-center justify-between">
-                                <Link
-                                  href={href}
-                                  className="font-medium text-blue-700 hover:underline"
-                                >
-                                  {label}
-                                </Link>
+                              <li key={job.id} className="flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-2">
+                                  <Link
+                                    href={href}
+                                    className="font-medium text-blue-700 hover:underline"
+                                  >
+                                    {label}
+                                  </Link>
+                                  <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge>
+                                </div>
                                 <span className="text-xs text-slate-500">
                                   {new Date(job.created_at).toLocaleTimeString("fr-FR", {
                                     hour: "2-digit",

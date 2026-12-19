@@ -9,9 +9,9 @@
 | Attribut | Valeur |
 | :--- | :--- |
 | **Nom de travail du produit** | **CapFacture** (dépôt : `facture-preflight`) |
-| **Version du document** | 1.0 |
+| **Version du document** | 1.1 |
 | **Date** | 19 décembre 2026 |
-| **Statut** | *Draft for Engineering Baseline* (Brouillon de référence ingénierie) |
+| **Statut** | *Référentiel v0.2.0 — Modules M1–M5 & durcissement implémentés* |
 | **Auteur** | Zain |
 | **Périmètre** | *Solution Compatible* de préparation, nettoyage et audit pré-émission (v1) |
 | **Calendrier** | R&D personnelle (décembre 2026 – mai 2027, 0 € de revenu) ; Lancement commercial : **juin 2027** (T-90 jours) |
@@ -21,6 +21,7 @@
 | Version | Date | Auteur | Modifications |
 | :--- | :--- | :--- | :--- |
 | 1.0 | 19/12/2026 | Zain | Rédaction initiale complète du Cahier des Charges CapFacture et du référentiel `SYS-*`. |
+| 1.1 | 19/12/2026 | Zain | Alignement tarifaire (79 € HT / 299 € HT), ajout de la purge immédiate en 1 clic et des modes démo sans exposition de données. |
 
 ---
 
@@ -76,12 +77,12 @@ Sont explicitement exclus de la version 1 :
 - **Parcours clé (« Cheval de Troie » en libre-service)** :
   1. Importe son fichier clients (CSV/Excel) ou un spécimen de facture PDF sans création de compte.
   2. Obtient un diagnostic gratuit immédiat sur les **15 premières lignes** du fichier clients ou **1 audit PDF gratuit**.
-  3. Débloque l'intégralité du fichier nettoyé, le lot d'export Annuaire PPF et le rapport complet via un **paiement unique (79 € – 149 € HT)**.
+  3. Débloque l'intégralité du fichier nettoyé, le lot d'export Annuaire PPF et le rapport complet via un **paiement unique (79 € HT)**.
 
 ### Persona B : Collaborateur ou Associé en Cabinet d'Expertise Comptable
 - **Profil** : Cabinet gérant 30 à 300 dossiers TPE/PME. Cherche un outil industrialisé pour auditer et assainir les portefeuilles clients avant l'été 2027, tout en valorisant son accompagnement.
 - **Parcours clé (Espace Cabinet multi-dossiers)** :
-  1. Souscrit un **Cabinet Pack** (299 € – 499 € HT, valable jusqu'en octobre 2027) et crée un espace isolé par dossier client.
+  1. Souscrit un **Cabinet Pack** (299 € HT, valable jusqu'au 31 octobre 2027) et crée un espace isolé par dossier client.
   2. Exécute le nettoyage SIREN/SIRET en lot, génère les fichiers `.txt` pour l'Annuaire Chorus Pro, et réimporte les résultats d'adressage.
   3. Audite les modèles de factures des clients et exporte un **rapport d'audit PDF en marque blanche** (logo et coordonnées du cabinet) à remettre au dirigeant.
 
@@ -104,9 +105,9 @@ Sont explicitement exclus de la version 1 :
 | `SYS-FUNC-009` | `MUST` | A, B | **M3 — Restitution visuelle & recommandations :** Le système doit restituer un score de conformité par critère (Vert / Ambre / Rouge) accompagné d'explications et de recommandations actionnables en français clair. | Rend le diagnostic immédiatement compréhensible par un non-juriste. |
 | `SYS-FUNC-010` | `SHOULD` | A, B | **M4 — Génération Factur-X 1.10 :** Le système doit générer une facture de test conforme au format **Factur-X 1.10** (PDF/A-3 intégrant un XML UN/CEFACT CII au profil `EN 16931`) à partir de données structurées. | Fournit un exemple concret et exploitable de facture électronique conforme. |
 | `SYS-FUNC-011` | `SHOULD` | A, B | **M4 — Validation Factur-X & traduction française :** Le système doit valider un fichier Factur-X existant (conteneur, schéma XSD et règles métier françaises) et traduire chaque erreur technique en français clair. | Permet aux utilisateurs de vérifier leurs propres exports sans lire de XML. |
-| `SYS-FUNC-012` | `MUST` | A | **M5 — Aperçu gratuit sans compte :** Le système doit offrir un aperçu gratuit immédiat limité aux **15 premières lignes** du fichier clients nettoyé et à **1 audit de spécimen PDF** sans création de compte. | Réduit la friction d'acquisition (« Cheval de Troie »). |
-| `SYS-FUNC-013` | `MUST` | A | **M5 — Déblocage à l'acte (TPE/PME) :** Le système doit débloquer le téléchargement intégral des fichiers nettoyés et rapports complets après un paiement unique (79 € – 149 € HT). | Monétise la valeur complète pour les TPE/PME ponctuelles. |
-| `SYS-FUNC-014` | `SHOULD` | B | **M5 — Espace Cabinet & Marque blanche :** Le système doit permettre aux cabinets titulaires d'un **Cabinet Pack** (299 € – 499 € HT, valable jusqu'en octobre 2027) de gérer des dossiers clients isolés et d'exporter des rapports d'audit PDF en marque blanche (logo et nom du cabinet). | Permet aux cabinets d'industrialiser et de valoriser leur mission de conseil. |
+| `SYS-FUNC-012` | `MUST` | A | **M5 — Aperçu gratuit sans compte & démo sans exposition :** Le système doit offrir un aperçu gratuit immédiat limité aux **15 premières lignes** du fichier clients nettoyé et à **1 audit de spécimen PDF** sans création de compte, ainsi que des parcours de démonstration sur données fictives (fichier exemple et exemple d'audit PDF). | Réduit la friction d'acquisition (« Cheval de Troie ») et rassure avant tout import réel. |
+| `SYS-FUNC-013` | `MUST` | A | **M5 — Déblocage à l'acte (TPE/PME) :** Le système doit débloquer le téléchargement intégral des fichiers nettoyés et rapports complets après un paiement unique (**79 € HT**). | Monétise la valeur complète pour les TPE/PME ponctuelles. |
+| `SYS-FUNC-014` | `SHOULD` | B | **M5 — Espace Cabinet & Marque blanche :** Le système doit permettre aux cabinets titulaires d'un **Cabinet Pack** (**299 € HT**, valable jusqu'au 31 octobre 2027) de gérer des dossiers clients isolés et d'exporter des rapports d'audit PDF en marque blanche (logo et nom du cabinet). | Permet aux cabinets d'industrialiser et de valoriser leur mission de conseil. |
 
 ### 5.2 Exigences Réglementaires & Conformité (`SYS-REG-*`)
 
@@ -115,7 +116,7 @@ Sont explicitement exclus de la version 1 :
 | `SYS-REG-001` | `MUST` | A, B | **4 nouvelles mentions obligatoires (1er sept. 2027) :** L'auditeur M3 doit contrôler : (1) le SIREN à 9 chiffres de l'acheteur, (2) l'adresse de livraison des biens si distincte de l'adresse de facturation, (3) la nature de l'opération (*livraison de biens*, *prestation de services*, *opérations mixtes*), et (4) la mention *« Option pour le paiement de la TVA d'après les débits »* (signalée en **Ambre** pour vérification si des services/mixtes sont détectés, jamais en Rouge par seule absence). | Reflète exactement le Décret 2022-1299 et évite les faux positifs bloquants. |
 | `SYS-REG-002` | `MUST` | A, B | **Mentions B2B françaises historiques :** L'auditeur M3 doit vérifier la présence des mentions B2B obligatoires (Art. L441-9 C. com. et Art. 242 nonies A CGI) : identité et SIREN/SIRET/RCS du vendeur, numéro séquentiel et date d'émission, identité/adresse de l'acheteur, décomposition HT/TVA/TTC et taux, date d'échéance, taux des pénalités de retard et indemnité forfaitaire de 40 €. | Garantit que le modèle de facture est conforme au droit commun en vigueur. |
 | `SYS-REG-003` | `MUST` | A, B | **Alignement normatif AFNOR & Factur-X :** Les contrôles et générations doivent s'aligner sur les normes **AFNOR XP Z12-012 v1.5** (publiée le 10 décembre 2026, profils `EN 16931` et `EXTENDED-CTC-FR`, règles `BR-FR-CTC`), **XP Z12-014 v1.5** (publiée le 10 décembre 2026) et **Factur-X 1.10 / ZUGFeRD 2.6** (publiée le 8 décembre 2026, en précisant que le profil `BASIC WL` n'est toléré en France que jusqu'au 1er septembre 2027). | Assure la compatibilité technique avec les contrôles des PA. |
-| `SYS-REG-004` | `MUST` | A, B | **RGPD & purge automatique à 24 heures :** Tous les fichiers clients et factures PDF importés doivent être automatiquement et définitivement supprimés sous **24 heures** maximum, sans aucun entraînement de modèles d'IA sur les données clients. | Minimise l'exposition RGPD et protège le secret des affaires. |
+| `SYS-REG-004` | `MUST` | A, B | **RGPD, purge automatique à 24 heures & suppression en 1 clic :** Tous les fichiers clients et factures PDF importés doivent être automatiquement et définitivement supprimés sous **24 heures** maximum (avec possibilité de suppression immédiate en 1 clic par l'utilisateur), sans aucun entraînement de modèles d'IA sur les données clients. | Minimise l'exposition RGPD et protège le secret des affaires. |
 | `SYS-REG-005` | `MUST` | A, B | **Mention légale non-PA :** L'interface et les rapports PDF exportés doivent afficher explicitement que CapFacture est une *Solution Compatible* de préparation et non une Plateforme Agréée (PA). | Prévient toute ambiguïté juridique vis-à-vis des utilisateurs. |
 
 ### 5.3 Exigences Non-Fonctionnelles (`SYS-NFR-*`)

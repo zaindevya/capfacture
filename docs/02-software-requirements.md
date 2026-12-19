@@ -1,6 +1,6 @@
 # Software Requirements Specification (SRS) — CapFacture
 
-**Version:** 1.0  
+**Version:** 1.1  
 **Date:** December 19, 2026  
 **Standard:** ISO/IEC/IEEE 29148 + SMART  
 **Upstream Reference:** [01-cahier-des-charges.md](01-cahier-des-charges.md) (`SYS-*`)
@@ -63,7 +63,7 @@ This Software Requirements Specification (SRS) derives atomic, testable, SMART s
 - **ID**: `SWE-CLN-003`
 - **Parent SYS-ID(s)**: `SYS-FUNC-003`
 - **Priority**: `MUST`
-- **Statement**: The Checksum Validator shall validate every 9-digit SIREN and 14-digit SIRET using the Luhn mod-10 algorithm, apply the La Poste modulo-5 digit-sum rule (`sum(digits) % 5 == 0`) to 14-digit SIRETs whose first 9 digits are `356000000` **except the head office `35600000000048`, which follows standard Luhn**, validate French VAT numbers (`^FR[0-9A-HJ-NP-Z]{2}\d{9}$`, excluding `O` and `I`), and compute French TVA intracommunautaire offline (`FR` + zero-padded `(12 + 3 * (siren % 97)) % 97` + `siren`) for validated active SIRENs missing a VAT number in `<= 50 ms` per `1,000` rows (`v1.0-RD`).
+- **Statement**: The Checksum Validator shall validate every 9-digit SIREN and 14-digit SIRET using the Luhn mod-10 algorithm, apply the La Poste modulo-5 digit-sum rule (`sum(digits) % 5 == 0`) to 14-digit SIRETs whose first 9 digits are `356000000` **except the head office `35600000000048`, which follows standard Luhn**, detect `SIREN_SIRET_MISMATCH` when both SIREN and SIRET are provided with different 9-digit prefixes, validate French VAT numbers (`^FR[0-9A-HJ-NP-Z]{2}\d{9}$`, excluding `O` and `I`, flagging `INVALID_TVA` or `TVA_SIREN_MISMATCH`), and compute French TVA intracommunautaire offline (`FR` + zero-padded `(12 + 3 * (siren % 97)) % 97` + `siren`, marked as theoretical) for validated active SIRENs missing a VAT number in `<= 50 ms` per `1,000` rows (`v1.0-RD`).
 - **Verification Method**: `Unit Test`
 - **Acceptance Criteria (Given / When / Then)**:
   - *Given* a La Poste establishment SIRET starting with `356000000` whose digit sum is divisible by 5, *When* validated, *Then* it passes validation despite failing standard Luhn.
@@ -75,7 +75,7 @@ This Software Requirements Specification (SRS) derives atomic, testable, SMART s
 - **ID**: `SWE-CLN-004`
 - **Parent SYS-ID(s)**: `SYS-FUNC-004`, `SYS-NFR-002`
 - **Priority**: `MUST`
-- **Statement**: The DINUM Enrichment Worker shall execute all local checks (encoding, Luhn/La Poste, scientific notation, TVA validation/computation, duplicate detection) on `100%` of rows immediately, query the local 30-day `sirene_cache` first and, on cache miss, call the DINUM API with a descriptive `User-Agent` header (e.g., `CapFacture-Preflight/0.1 (contact@capfacture.fr)`) under an adaptive AIMD token-bucket rate limiter initialized at `5.0 req/s` (hard-capped `< 7 req/s` IP limit), honoring HTTP `429 Retry-After` with up to `5` retries. For unpaid anonymous jobs (`is_unlocked = FALSE`), outbound DINUM API enrichment shall be strictly capped to the first `15` rows and the job shall transition to `PARTIAL_FREE`; rows `16+` shall be enriched only after `is_unlocked = TRUE` (Stripe webhook or active Cabinet Pack). When a 14-digit SIRET is supplied, the worker shall check the establishment-level `etat_administratif` in addition to the legal unit's status and flag closed entities (`etat_administratif` ∈ `{"F", "C"}`) as `CLOSED_ENTITY`. A Luhn-valid SIREN returning `0` results (`results: []`) shall preserve user data and be tagged `NOT_FOUND_OR_NON_DIFFUSIBLE` (not `INVALID_SIREN`) (`v1.0-RD`).
+- **Statement**: The DINUM Enrichment Worker shall execute all local checks (encoding, Luhn/La Poste, scientific notation, TVA validation/computation, duplicate detection) on `100%` of rows immediately, query the local 30-day `sirene_cache` first and, on cache miss, call the DINUM API with a descriptive `User-Agent` header (e.g., `CapFacture-Preflight/0.1 (contact@capfacture.fr)`) under an adaptive AIMD token-bucket rate limiter initialized at `5.0 req/s` (hard-capped `< 7 req/s` IP limit), honoring HTTP `429 Retry-After` with up to `5` retries. For unpaid anonymous jobs (`is_unlocked = FALSE`), outbound DINUM API enrichment shall be strictly capped to the first `15` rows and the job shall transition to `PARTIAL_FREE`; rows `16+` shall be enriched only after `is_unlocked = TRUE` (Stripe webhook or active Cabinet Pack). When a 14-digit SIRET is supplied, the worker shall check the establishment-level `etat_administratif` in addition to the legal unit's status, flagging closed legal units as `CLOSED_ENTITY`, closed establishments under an active legal unit as `ESTABLISHMENT_CLOSED`, and missing establishments as `ESTABLISHMENT_NOT_FOUND`. Ambiguous fuzzy matches with tied top scores shall be flagged `AMBIGUOUS_MATCH`. A Luhn-valid SIREN returning `0` results (`results: []`) shall preserve user data and be tagged `NOT_FOUND_OR_NON_DIFFUSIBLE` (not `INVALID_SIREN`) (`v1.0-RD`).
 - **Verification Method**: `Integration Test`
 - **Acceptance Criteria (Given / When / Then)**:
   - *Given* `100` uncached valid SIRENs on an unlocked job, *When* enriched, *Then* outbound DINUM requests stay `<= 6.5 req/s` and closed establishments are tagged `CLOSED_ENTITY`.
@@ -174,7 +174,7 @@ This Software Requirements Specification (SRS) derives atomic, testable, SMART s
 - **ID**: `SWE-WRK-001`
 - **Parent SYS-ID(s)**: `SYS-FUNC-012`, `SYS-FUNC-013`
 - **Priority**: `MUST`
-- **Statement**: The Commercial Gating Middleware shall allow unauthenticated sessions (`is_unlocked = FALSE`) to run local checks on `100%` of rows, cap DINUM API enrichment to the first `15` rows (`PARTIAL_FREE`), preview those `15` cleaned CSV rows and `1` PDF audit, and upon a verified `checkout.session.completed` Stripe webhook or an active Cabinet Pack (`is_unlocked = TRUE`), unlock the job and trigger DINUM enrichment for rows `16+` before full-file downloads (`v1.0-Launch`).
+- **Statement**: The Commercial Gating Middleware shall allow unauthenticated sessions (`is_unlocked = FALSE`) to run local checks on `100%` of rows, cap DINUM API enrichment to the first `15` rows (`PARTIAL_FREE`), preview those `15` cleaned CSV rows and `1` PDF audit (plus zero-exposure synthetic sample CSV and example PDF audit demos), and upon a verified `checkout.session.completed` Stripe webhook or an active Cabinet Pack (`is_unlocked = TRUE`), unlock the job and trigger DINUM enrichment for rows `16+` before full-file downloads (`v1.0-Launch`).
 - **Verification Method**: `Integration Test`
 - **Acceptance Criteria (Given / When / Then)**:
   - *Given* an unpaid anonymous session with a 500-row job, *When* full CSV export is requested, *Then* the API returns HTTP `402 Payment Required`.
@@ -228,10 +228,11 @@ This Software Requirements Specification (SRS) derives atomic, testable, SMART s
 - **ID**: `SWE-SEC-001`
 - **Parent SYS-ID(s)**: `SYS-REG-004`, `SYS-SEC-002`, `SYS-SEC-004`
 - **Priority**: `MUST`
-- **Statement**: The Ephemeral Purge Worker and S3 Lifecycle Policy shall permanently delete all uploaded files, parsed rows, and generated exports `<= 24 hours` after creation, and all data in transit and at rest shall be encrypted (TLS 1.2+ / AES-256) (`v1.0-RD`).
+- **Statement**: The Ephemeral Purge Worker and S3 Lifecycle Policy shall permanently delete all uploaded files, parsed rows, and generated exports `<= 24 hours` after creation, and the API shall additionally support immediate 1-click user-initiated deletion (`DELETE /api/v1/jobs/{id}` returning HTTP `204` and purging S3 + DB records immediately); all data in transit and at rest shall be encrypted (TLS 1.2+ / AES-256) (`v1.0-RD`).
 - **Verification Method**: `Integration Test`
 - **Acceptance Criteria (Given / When / Then)**:
   - *Given* a job created `24h 01m` ago, *When* the hourly purge cron executes, *Then* both the S3 object and DB rows are permanently deleted.
+  - *Given* an active job owned by the current tenant, *When* `DELETE /api/v1/jobs/{id}` is called, *Then* S3 objects and DB rows are deleted immediately and the endpoint returns HTTP `204`.
 
 - **ID**: `SWE-SEC-002`
 - **Parent SYS-ID(s)**: `SYS-SEC-001`
