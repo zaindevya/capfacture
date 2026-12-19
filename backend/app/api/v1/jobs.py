@@ -50,7 +50,7 @@ from app.modules.cleaner.pipeline import prepare_local_rows
 from app.modules.cleaner.sniffer import IngestionError, ingest_file
 from app.storage.s3 import S3StorageClient
 from app.worker.app import procrastinate_app
-from app.worker.tasks import defer_enrich_csv_job
+from app.worker.tasks import defer_enrich_csv_job, purge_job_data
 
 
 async def _read_bounded(file: UploadFile) -> bytes:
@@ -427,3 +427,40 @@ async def import_annuaire_results(
         unmatched=unmatched,
     )
     return {"matched": matched, "unmatched": unmatched, "total": len(rows)}
+
+
+@router.delete("/{job_id}")
+async def delete_job(
+    job_id: uuid.UUID,
+    request: Request,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    s3: Annotated[S3StorageClient, Depends(get_s3_client)],
+    auth: Annotated[AuthContext | None, Depends(get_optional_auth)],
+) -> dict[str, bool]:
+    """Immediately purge a job, its child rows, and its S3 objects (SWE-SEC-001, SWE-SEC-002)."""
+    anon_token = get_valid_anon_token_from_request(request)
+    workspace_id = auth.workspace.id if auth is not None else None
+    job = await get_owned_job(job_id, db, anon_token, workspace_id=workspace_id)
+    job_type = job.job_type
+
+    purged = await purge_job_data(db, job, s3)
+    if not purged:
+        await db.rollback()
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "Impossible de supprimer les fichiers pour le moment. "
+                "Veuillez réessayer dans quelques instants."
+            ),
+        )
+
+    await db.commit()
+    log_event(
+        logging.INFO,
+        "job_purged",
+        module="api",
+        job_id=job_id,
+        job_type=job_type,
+        action="USER_IMMEDIATE_PURGE",
+    )
+    return {"deleted": True}

@@ -188,6 +188,23 @@ function extractFilenameFromHeader(header: string | null, fallback: string): str
   return match?.[1] || fallback;
 }
 
+export async function deleteJob(jobId: string): Promise<{ deleted: boolean }> {
+  const res = await fetch(`${getApiBaseUrl()}/api/v1/jobs/${jobId}`, {
+    method: "DELETE",
+    credentials: "include",
+  });
+
+  if (!res.ok) {
+    const msg = await parseErrorDetail(
+      res,
+      "Impossible de supprimer les fichiers pour le moment. Veuillez réessayer."
+    );
+    throw new ApiError(res.status, msg);
+  }
+
+  return (await res.json()) as { deleted: boolean };
+}
+
 export async function downloadJobExport(
   jobId: string,
   format: "csv" | "xlsx" | "annuaire_txt"

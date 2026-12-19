@@ -37,6 +37,8 @@ _ALLOWED_FIELDS = frozenset(
         "event_type",
         "plan",
         "reason",
+        "job_type",
+        "action",
     }
 )
 

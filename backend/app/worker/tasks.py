@@ -403,6 +403,55 @@ async def defer_audit_pdf_job(job_id: str) -> None:
     await audit_pdf_job.configure(lock=f"pdf:{job_id}").defer_async(job_id=job_id)
 
 
+async def purge_job_data(
+    session: AsyncSession,
+    job: Job,
+    storage: S3StorageClient,
+) -> bool:
+    """Delete associated S3 objects first, then child rows and the job row.
+
+    Returns True on success, False if an unexpected S3 deletion error occurred.
+    """
+    raw_keys: list[str] = []
+    if job.input_s3_key:
+        raw_keys.append(job.input_s3_key)
+    if job.output_s3_key:
+        raw_keys.append(job.output_s3_key)
+
+    report_keys = (
+        (
+            await session.execute(
+                select(AuditReport.report_s3_key).where(
+                    AuditReport.job_id == job.id,
+                    AuditReport.report_s3_key.is_not(None),
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    raw_keys.extend(k for k in report_keys if k)
+    keys = list(dict.fromkeys(raw_keys))
+
+    for key in keys:
+        try:
+            await storage.delete_object(key)
+        except Exception as exc:
+            log_event(
+                logging.WARNING,
+                "purge_s3_delete_failed",
+                module="worker",
+                job_id=job.id,
+                error_type=type(exc).__name__,
+            )
+            return False
+
+    await session.execute(delete(CleanRow).where(CleanRow.job_id == job.id))
+    await session.execute(delete(AuditReport).where(AuditReport.job_id == job.id))
+    await session.delete(job)
+    return True
+
+
 async def run_purge_expired_data(
     *,
     session_factory: async_sessionmaker[AsyncSession] = async_session_factory,
@@ -420,45 +469,10 @@ async def run_purge_expired_data(
         )
 
         for job in expired_jobs:
-            keys: list[str] = []
-            if job.input_s3_key:
-                keys.append(job.input_s3_key)
-            if job.output_s3_key:
-                keys.append(job.output_s3_key)
-
-            report_keys = (
-                (
-                    await session.execute(
-                        select(AuditReport.report_s3_key).where(
-                            AuditReport.job_id == job.id,
-                            AuditReport.report_s3_key.is_not(None),
-                        )
-                    )
-                )
-                .scalars()
-                .all()
-            )
-            keys.extend(k for k in report_keys if k)
-
-            s3_ok = True
-            for key in keys:
-                try:
-                    await storage.delete_object(key)
-                except Exception as exc:
-                    s3_ok = False
-                    skipped_jobs += 1
-                    log_event(
-                        logging.WARNING,
-                        "purge_s3_delete_failed",
-                        module="worker",
-                        job_id=job.id,
-                        error_type=type(exc).__name__,
-                    )
-                    break
-
-            if s3_ok:
-                await session.delete(job)
+            if await purge_job_data(session, job, storage):
                 purged_jobs += 1
+            else:
+                skipped_jobs += 1
 
         ml_result = await session.execute(delete(MagicLink).where(MagicLink.expires_at < now))
         purged_magic_links = int(ml_result.rowcount or 0)

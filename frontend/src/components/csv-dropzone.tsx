@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, FileSpreadsheet, Loader2, UploadCloud } from "lucide-react";
+import { AlertCircle, FileSpreadsheet, Loader2, Lock, UploadCloud } from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -57,6 +57,22 @@ export function CsvDropzone() {
         );
       }
       setIsUploading(false);
+    }
+  }
+
+  async function handleSampleTest() {
+    if (isUploading) return;
+    setError(null);
+    try {
+      const res = await fetch("/samples/clients_exemple.csv");
+      if (!res.ok) {
+        throw new Error("Impossible de charger le fichier exemple.");
+      }
+      const blob = await res.blob();
+      const sampleFile = new File([blob], "clients_exemple.csv", { type: "text/csv" });
+      await handleFile(sampleFile);
+    } catch {
+      setError("Impossible de charger le fichier exemple pour le moment.");
     }
   }
 
@@ -134,6 +150,31 @@ export function CsvDropzone() {
             {isUploading ? "Analyse en cours…" : "Choisir un fichier sur mon ordinateur"}
           </Button>
         </div>
+      </div>
+
+      <div className="flex justify-center">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={isUploading}
+          onClick={() => void handleSampleTest()}
+          className="text-slate-700 underline-offset-4 hover:underline"
+        >
+          Tester avec un fichier exemple (8 clients fictifs)
+        </Button>
+      </div>
+
+      <div className="space-y-1 text-center text-xs leading-relaxed text-slate-600">
+        <p>
+          Aucune donnée sensible requise : seules les colonnes Raison sociale, SIREN/SIRET et TVA
+          suffisent (inutile d&apos;inclure e-mails, téléphones ou IBAN).
+        </p>
+        <p className="flex items-center justify-center gap-1.5 font-medium">
+          <Lock className="h-3.5 w-3.5 shrink-0 text-emerald-700" aria-hidden="true" />
+          Hébergé en France / UE · Suppression automatique sous 24h (ou immédiate en 1 clic) · Sans
+          création de compte
+        </p>
       </div>
 
       {error && (

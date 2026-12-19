@@ -157,6 +157,29 @@ export function PdfDropzone() {
         </div>
       </div>
 
+      <div className="flex justify-center">
+        <Button
+          asChild
+          variant="ghost"
+          size="sm"
+          className="text-slate-700 underline-offset-4 hover:underline"
+        >
+          <Link href="/audit-facture/exemple">Voir un exemple d&apos;audit de facture</Link>
+        </Button>
+      </div>
+
+      <div className="space-y-1 text-center text-xs leading-relaxed text-slate-600">
+        <p className="flex items-center justify-center gap-1.5 font-medium">
+          <Lock className="h-3.5 w-3.5 shrink-0 text-emerald-700" aria-hidden="true" />
+          Hébergé en France / UE (Paris) · Suppression automatique sous 24h (ou immédiate) · Vos
+          factures ne sont jamais utilisées pour entraîner l&apos;IA.
+        </p>
+        <p>
+          Conseil : vous pouvez masquer vos montants ou coordonnées bancaires sur votre spécimen
+          avant de tester.
+        </p>
+      </div>
+
       {error && error.status === 402 && (
         <Alert>
           <Lock className="h-4 w-4" aria-hidden="true" />

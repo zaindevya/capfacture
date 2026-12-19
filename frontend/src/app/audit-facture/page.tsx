@@ -1,4 +1,4 @@
-import { CheckCircle2, FileCheck2, Lock, Scale } from "lucide-react";
+import { CheckCircle2, FileCheck2, Scale } from "lucide-react";
 
 import { PdfDropzone } from "@/components/pdf-dropzone";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -22,10 +22,6 @@ export default function AuditFacturePage() {
 
       <section className="mx-auto mt-8 max-w-2xl">
         <PdfDropzone />
-        <p className="mt-3 flex items-center justify-center gap-2 text-center text-xs font-medium text-slate-600">
-          <Lock className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
-          1 audit gratuit sans compte · Traitement en UE · Suppression automatique sous 24h
-        </p>
       </section>
 
       <section

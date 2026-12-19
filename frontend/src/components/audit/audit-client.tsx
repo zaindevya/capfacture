@@ -5,20 +5,20 @@ import Link from "next/link";
 import {
   AlertCircle,
   ArrowLeft,
+  CheckCircle2,
   Clock,
   Download,
   Loader2,
   Lock,
 } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
+import { AuditScorecard } from "@/components/audit/audit-scorecard";
+import { PurgeJobButton } from "@/components/job/purge-job-button";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import {
   ApiError,
-  type AuditRuleResult,
-  type AuditRuleStatus,
   downloadPdfAuditReport,
   getJobEventsUrl,
   getPdfAudit,
@@ -30,58 +30,11 @@ interface AuditClientProps {
   jobId: string;
 }
 
-function StatusBadge({ status }: { status: AuditRuleStatus }) {
-  if (status === "GREEN") {
-    return <Badge variant="success">Conforme</Badge>;
-  }
-  if (status === "AMBER") {
-    return <Badge variant="warning">À vérifier</Badge>;
-  }
-  return <Badge variant="danger">Non conforme</Badge>;
-}
-
-function RuleSection({
-  title,
-  subtitle,
-  rules,
-}: {
-  title: string;
-  subtitle: string;
-  rules: AuditRuleResult[];
-}) {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-lg">{title}</CardTitle>
-        <CardDescription>{subtitle}</CardDescription>
-      </CardHeader>
-      <CardContent className="divide-y divide-slate-100 p-0">
-        {rules.map((rule) => (
-          <div key={rule.rule_id} className="space-y-1.5 px-6 py-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="text-sm font-semibold text-slate-900">{rule.label_fr}</p>
-                <p className="text-xs text-slate-500">{rule.legal_basis}</p>
-              </div>
-              <StatusBadge status={rule.status} />
-            </div>
-            <p className="text-sm text-slate-700">{rule.explanation_fr}</p>
-            {rule.recommendation_fr && rule.status !== "GREEN" && (
-              <p className="text-xs font-medium text-slate-600">
-                Recommandation : {rule.recommendation_fr}
-              </p>
-            )}
-          </div>
-        ))}
-      </CardContent>
-    </Card>
-  );
-}
-
 export function AuditClient({ jobId }: AuditClientProps) {
   const [audit, setAudit] = useState<PdfAuditResponse | null>(null);
   const [liveProgress, setLiveProgress] = useState<JobProgressEvent | null>(null);
   const [loading, setLoading] = useState(true);
+  const [deleted, setDeleted] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const [errorState, setErrorState] = useState<{ status: number; message: string } | null>(
@@ -135,7 +88,8 @@ export function AuditClient({ jobId }: AuditClientProps) {
   }, [jobId]);
 
   const currentStatus = liveProgress?.status ?? audit?.status;
-  const shouldStream = currentStatus === "PENDING" || currentStatus === "RUNNING";
+  const shouldStream =
+    !deleted && (currentStatus === "PENDING" || currentStatus === "RUNNING");
 
   useEffect(() => {
     if (!shouldStream) return;
@@ -178,6 +132,32 @@ export function AuditClient({ jobId }: AuditClientProps) {
     } finally {
       setDownloading(false);
     }
+  }
+
+  if (deleted) {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-16">
+        <Card>
+          <CardHeader>
+            <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
+              <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <CardTitle>Suppression effectuée</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-sm text-slate-600">
+              Vos fichiers et résultats ont été définitivement supprimés de nos serveurs.
+            </p>
+            <Button asChild variant="primary">
+              <Link href="/audit-facture">
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                Importer une nouvelle facture
+              </Link>
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
   }
 
   if (loading) {
@@ -292,9 +272,6 @@ export function AuditClient({ jobId }: AuditClientProps) {
   }
 
   const evaluation = audit.rule_results;
-  const rules2027 = evaluation?.rules.filter((r) => r.category === "MENTIONS_2027") ?? [];
-  const rulesB2B = evaluation?.rules.filter((r) => r.category === "MENTIONS_B2B") ?? [];
-  const score = evaluation?.overall_score ?? audit.overall_score ?? 0;
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
@@ -309,6 +286,7 @@ export function AuditClient({ jobId }: AuditClientProps) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <PurgeJobButton jobId={jobId} onDeleted={() => setDeleted(true)} />
           <Button asChild variant="outline" size="sm">
             <Link href="/audit-facture">Nouvel audit</Link>
           </Button>
@@ -335,60 +313,7 @@ export function AuditClient({ jobId }: AuditClientProps) {
         <p className="text-sm font-medium text-red-700">{downloadError}</p>
       )}
 
-      {evaluation && (
-        <div className="grid gap-4 sm:grid-cols-4">
-          <Card>
-            <CardContent className="pt-6">
-              <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-                Indice de préparation
-              </p>
-              <p className="mt-1 text-3xl font-bold text-blue-800">{score}/100</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="pt-6">
-              <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-                Conformes
-              </p>
-              <p className="mt-1 text-3xl font-bold text-emerald-700">
-                {evaluation.green_count}
-              </p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="pt-6">
-              <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-                À vérifier
-              </p>
-              <p className="mt-1 text-3xl font-bold text-amber-700">
-                {evaluation.amber_count}
-              </p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="pt-6">
-              <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-                Non conformes
-              </p>
-              <p className="mt-1 text-3xl font-bold text-red-700">
-                {evaluation.red_count}
-              </p>
-            </CardContent>
-          </Card>
-        </div>
-      )}
-
-      <RuleSection
-        title="4 nouvelles mentions — réforme 2027"
-        subtitle="Mentions obligatoires issues de l'article 242 nonies A du CGI et du décret 2022-1299."
-        rules={rules2027}
-      />
-
-      <RuleSection
-        title="Mentions B2B obligatoires"
-        subtitle="Mentions usuelles du Code de commerce (Art. L441-9) et du CGI."
-        rules={rulesB2B}
-      />
+      {evaluation && <AuditScorecard evaluation={evaluation} />}
     </div>
   );
 }

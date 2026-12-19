@@ -1,4 +1,4 @@
-import { CheckCircle2, FileCheck2, Lock, SearchCheck } from "lucide-react";
+import { CheckCircle2, FileCheck2, SearchCheck } from "lucide-react";
 
 import { CsvDropzone } from "@/components/csv-dropzone";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,10 +21,6 @@ export default function HomePage() {
 
       <section className="mx-auto mt-8 max-w-2xl">
         <CsvDropzone />
-        <p className="mt-3 flex items-center justify-center gap-2 text-center text-xs font-medium text-slate-600">
-          <Lock className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
-          Hébergé en UE · Suppression automatique sous 24h · Sans création de compte
-        </p>
       </section>
 
       <section

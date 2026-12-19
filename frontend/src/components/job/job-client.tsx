@@ -6,6 +6,7 @@ import { AlertCircle, ArrowLeft, CheckCircle2, Clock, Loader2 } from "lucide-rea
 
 import { LockedBanner } from "@/components/job/locked-banner";
 import { PreviewTable } from "@/components/job/preview-table";
+import { PurgeJobButton } from "@/components/job/purge-job-button";
 import { SummaryKpis } from "@/components/job/summary-kpis";
 import { UnlockedPanel } from "@/components/job/unlocked-panel";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -30,6 +31,7 @@ export function JobClient({ jobId, paymentStatus }: JobClientProps) {
   const [preview, setPreview] = useState<JobPreviewResponse | null>(null);
   const [liveProgress, setLiveProgress] = useState<JobProgressEvent | null>(null);
   const [loading, setLoading] = useState(true);
+  const [deleted, setDeleted] = useState(false);
   const [errorState, setErrorState] = useState<{ status: number; message: string } | null>(
     null
   );
@@ -81,7 +83,8 @@ export function JobClient({ jobId, paymentStatus }: JobClientProps) {
   }, [jobId]);
 
   const currentStatus = liveProgress?.status ?? preview?.status;
-  const shouldStream = currentStatus === "PENDING" || currentStatus === "RUNNING";
+  const shouldStream =
+    !deleted && (currentStatus === "PENDING" || currentStatus === "RUNNING");
 
   useEffect(() => {
     if (paymentStatus !== "success" || !preview) return;
@@ -133,6 +136,32 @@ export function JobClient({ jobId, paymentStatus }: JobClientProps) {
       source.close();
     };
   }, [jobId, shouldStream, fetchPreview]);
+
+  if (deleted) {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-16">
+        <Card>
+          <CardHeader>
+            <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
+              <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <CardTitle>Suppression effectuée</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-sm text-slate-600">
+              Vos fichiers et résultats ont été définitivement supprimés de nos serveurs.
+            </p>
+            <Button asChild variant="primary">
+              <Link href="/">
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                Importer un nouveau fichier
+              </Link>
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   if (loading) {
     return (
@@ -204,12 +233,15 @@ export function JobClient({ jobId, paymentStatus }: JobClientProps) {
           </p>
         </div>
 
-        <Button asChild variant="outline" size="sm">
-          <Link href="/">
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Analyser un autre fichier
-          </Link>
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <PurgeJobButton jobId={jobId} onDeleted={() => setDeleted(true)} />
+          <Button asChild variant="outline" size="sm">
+            <Link href="/">
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              Analyser un autre fichier
+            </Link>
+          </Button>
+        </div>
       </div>
 
       {paymentStatus === "success" && (
