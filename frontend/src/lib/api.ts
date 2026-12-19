@@ -1,0 +1,234 @@
+export type JobStatus =
+  | "PENDING"
+  | "RUNNING"
+  | "PARTIAL_FREE"
+  | "COMPLETED"
+  | "FAILED";
+
+export type CleanRowStatus =
+  | "PENDING_DINUM"
+  | "VALID"
+  | "FUZZY_MATCH"
+  | "CLOSED_ENTITY"
+  | "[NON-DIFFUSIBLE]"
+  | "NOT_FOUND_OR_NON_DIFFUSIBLE"
+  | "APPROXIMATE_SIRET"
+  | "INVALID_SIREN"
+  | "INVALID_SIRET"
+  | "MISSING_SIREN"
+  | "UNRESOLVED"
+  | "DINUM_UNAVAILABLE";
+
+export interface JobProgressEvent {
+  progress: number;
+  processed_rows: number;
+  total_rows: number;
+  status: JobStatus;
+  eta_seconds: number | null;
+}
+
+export interface SummaryStats {
+  total_rows: number;
+  valid_local_siren: number;
+  invalid_siren: number;
+  approximate_siret: number;
+  missing_siren: number;
+  duplicate_siren: number;
+  tva_computed: number;
+  invalid_tva: number;
+  dinum_enriched: number;
+  valid_active: number;
+  fuzzy_matched: number;
+  closed_entities: number;
+  non_diffusible: number;
+  not_found_or_non_diffusible: number;
+  unresolved: number;
+  dinum_unavailable: number;
+}
+
+export interface EnrichedRowData {
+  siren: string | null;
+  siret: string | null;
+  tva_intra: string | null;
+  tva_valid: boolean | null;
+  tva_computed: boolean | null;
+  flags: string[];
+  route_to_fuzzy: boolean;
+  surviving_prefix: string | null;
+  raw_name: string | null;
+  raw_address: string | null;
+  raw_code_postal: string | null;
+  raison_sociale: string | null;
+  adresse: string | null;
+  dinum_enriched: boolean;
+  confidence_score: number | null;
+  pa_status: string | null;
+  pa_routing_id: string | null;
+}
+
+export interface CleanRowItem {
+  row_index: number;
+  matched_siren: string | null;
+  status: CleanRowStatus | string;
+  raw_data: Record<string, unknown>;
+  enriched_data: EnrichedRowData | null;
+}
+
+export interface JobPreviewResponse {
+  job_id: string;
+  status: JobStatus;
+  total: number;
+  total_rows: number;
+  processed_rows: number;
+  is_unlocked: boolean;
+  summary_stats: SummaryStats;
+  rows: CleanRowItem[];
+}
+
+export interface AnnuaireImportResponse {
+  matched: number;
+  unmatched: number;
+  total: number;
+}
+
+export class ApiError extends Error {
+  status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
+export function getApiBaseUrl(): string {
+  return process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+}
+
+async function parseErrorDetail(res: Response, fallback: string): Promise<string> {
+  try {
+    const data = (await res.json()) as { detail?: unknown };
+    if (typeof data.detail === "string" && data.detail.trim()) {
+      return data.detail;
+    }
+  } catch {
+    // Ignore non-JSON error bodies
+  }
+  if (res.status === 410) {
+    return "Ce fichier a expiré (purge RGPD 24h).";
+  }
+  if (res.status === 404) {
+    return "Analyse introuvable.";
+  }
+  return fallback;
+}
+
+export async function uploadCsvJob(file: File): Promise<{ job_id: string }> {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const res = await fetch(`${getApiBaseUrl()}/api/v1/jobs/csv`, {
+    method: "POST",
+    body: formData,
+    credentials: "include",
+  });
+
+  if (!res.ok) {
+    const msg = await parseErrorDetail(
+      res,
+      "Impossible d'importer ce fichier. Vérifiez le format (.csv, .xlsx, .xls) et la taille (25 Mo max)."
+    );
+    throw new ApiError(res.status, msg);
+  }
+
+  return (await res.json()) as { job_id: string };
+}
+
+export function getJobEventsUrl(jobId: string): string {
+  return `${getApiBaseUrl()}/api/v1/jobs/${jobId}/events`;
+}
+
+export async function getJobPreview(jobId: string): Promise<JobPreviewResponse> {
+  const res = await fetch(`${getApiBaseUrl()}/api/v1/jobs/${jobId}/preview`, {
+    method: "GET",
+    credentials: "include",
+    cache: "no-store",
+  });
+
+  if (!res.ok) {
+    const msg = await parseErrorDetail(
+      res,
+      "Impossible de charger les résultats de l'analyse."
+    );
+    throw new ApiError(res.status, msg);
+  }
+
+  return (await res.json()) as JobPreviewResponse;
+}
+
+function extractFilenameFromHeader(header: string | null, fallback: string): string {
+  if (!header) return fallback;
+  const match = header.match(/filename="?([^"]+)"?/i);
+  return match?.[1] || fallback;
+}
+
+export async function downloadJobExport(
+  jobId: string,
+  format: "csv" | "xlsx" | "annuaire_txt"
+): Promise<void> {
+  const res = await fetch(
+    `${getApiBaseUrl()}/api/v1/jobs/${jobId}/export?format=${format}`,
+    {
+      method: "GET",
+      credentials: "include",
+    }
+  );
+
+  if (!res.ok) {
+    const msg = await parseErrorDetail(
+      res,
+      "Impossible de télécharger l'export demandé."
+    );
+    throw new ApiError(res.status, msg);
+  }
+
+  const blob = await res.blob();
+  const fallbackExt = format === "annuaire_txt" ? "zip" : format;
+  const filename = extractFilenameFromHeader(
+    res.headers.get("Content-Disposition"),
+    `capfacture_${jobId}.${fallbackExt}`
+  );
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+export async function importAnnuaireResults(
+  jobId: string,
+  file: File
+): Promise<AnnuaireImportResponse> {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const res = await fetch(`${getApiBaseUrl()}/api/v1/jobs/${jobId}/annuaire-import`, {
+    method: "POST",
+    body: formData,
+    credentials: "include",
+  });
+
+  if (!res.ok) {
+    const msg = await parseErrorDetail(
+      res,
+      "Impossible d'importer le fichier de résultats Chorus Pro."
+    );
+    throw new ApiError(res.status, msg);
+  }
+
+  return (await res.json()) as AnnuaireImportResponse;
+}

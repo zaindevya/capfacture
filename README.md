@@ -24,3 +24,25 @@ python3 scripts/build_docs_pdf.py
 # Start Postgres 16 + MinIO (local S3)
 docker compose up -d
 ```
+
+```bash
+# Backend (Python 3.12+, uv)
+cd backend
+uv sync
+uv run alembic upgrade head
+uv run uvicorn app.main:app --reload
+
+# Quality gates
+uv run ruff check . && uv run ruff format --check .
+uv run pytest   # integration test requires docker compose (PostgreSQL + MinIO)
+
+# Frontend
+cd ../frontend && npm install && npm run dev
+```
+
+## Security & Data Protection
+
+- Anonymous sessions use HMAC-SHA256 signed, HttpOnly, SameSite=Lax cookies; every query is tenant-scoped (cross-tenant access returns `404`).
+- Uploaded files are purged after 24 h (RGPD); logs contain job identifiers and counters only — never client data.
+- CSV/XLSX exports neutralise spreadsheet formulas; uploads are capped (`MAX_UPLOAD_BYTES`, default 20 Mo).
+- With `APP_ENV=production`, the API refuses to start without a strong `ANON_SESSION_SECRET` and `COOKIE_SECURE=true`.

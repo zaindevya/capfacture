@@ -85,6 +85,12 @@ def test_french_tva_validation_and_offline_computation() -> None:
     assert row_res.tva_valid is True
     assert row_res.tva_intra == "FR44732829320"
 
+    other_tva = compute_french_tva("356000000")
+    mismatch_res = validate_row(siren="732829320", tva=other_tva)
+    assert mismatch_res.siren_valid is True
+    assert mismatch_res.tva_valid is False
+    assert "TVA_SIREN_MISMATCH" in mismatch_res.flags
+
 
 @pytest.mark.swe("SWE-CLN-002")
 def test_sanitize_and_validate_performance() -> None:

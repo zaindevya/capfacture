@@ -29,16 +29,26 @@ _ADDED_COLUMNS = (
 )
 
 
+_FORMULA_TRIGGERS = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _neutralize_formula(value: str) -> str:
+    """Prefix spreadsheet-formula triggers so Excel/LibreOffice never evaluate user cells."""
+    if value.startswith(_FORMULA_TRIGGERS):
+        return "'" + value
+    return value
+
+
 def _row_to_export_dict(row: CleanRow, raw_headers: list[str]) -> list[str]:
     raw = row.raw_data or {}
     enriched = row.enriched_data or {}
-    base = [str(raw.get(h, "") or "") for h in raw_headers]
+    base = [_neutralize_formula(str(raw.get(h, "") or "")) for h in raw_headers]
     extra = [
         (row.matched_siren or "").strip(),
         str(enriched.get("siret") or ""),
         str(enriched.get("tva_intra") or ""),
-        str(enriched.get("raison_sociale") or ""),
-        str(enriched.get("adresse") or ""),
+        _neutralize_formula(str(enriched.get("raison_sociale") or "")),
+        _neutralize_formula(str(enriched.get("adresse") or "")),
         row.status,
         str(enriched.get("pa_status") or ""),
         str(enriched.get("pa_routing_id") or ""),

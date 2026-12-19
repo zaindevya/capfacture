@@ -1,3 +1,4 @@
+from pydantic import model_validator
 from pydantic_settings import BaseSettings
 
 
@@ -12,12 +13,28 @@ class Settings(BaseSettings):
     s3_branding_bucket: str = "capfacture-branding"
     s3_region: str = "fr-par"
     app_env: str = "development"
+    frontend_origin: str = "http://localhost:3000"
     dinum_user_agent: str = "CapFacture-Preflight/0.1 (contact@capfacture.fr)"
     dinum_base_url: str = "https://recherche-entreprises.api.gouv.fr"
     anon_session_secret: str = "change-me-in-production"
     cookie_secure: bool = False
     free_preview_limit: int = 15
     sse_poll_interval_seconds: float = 0.5
+    max_upload_bytes: int = 20 * 1024 * 1024
+
+    @model_validator(mode="after")
+    def _reject_insecure_production_config(self) -> "Settings":
+        """Fail fast when a production deployment keeps development defaults."""
+        if self.app_env.lower() == "production":
+            if self.anon_session_secret == "change-me-in-production" or (
+                len(self.anon_session_secret) < 32
+            ):
+                raise ValueError(
+                    "ANON_SESSION_SECRET doit être un secret robuste (32+ caractères)."
+                )
+            if not self.cookie_secure:
+                raise ValueError("COOKIE_SECURE doit être activé en production.")
+        return self
 
     @property
     def procrastinate_database_url(self) -> str:

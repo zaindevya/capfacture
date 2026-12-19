@@ -39,6 +39,19 @@ from app.storage.s3 import S3StorageClient
 from app.worker.app import procrastinate_app
 from app.worker.tasks import enrich_csv_job
 
+
+async def _read_bounded(file: UploadFile) -> bytes:
+    """Read an upload fully, rejecting it with HTTP 413 beyond the configured size cap."""
+    limit = settings.max_upload_bytes
+    data = await file.read(limit + 1)
+    if len(data) > limit:
+        raise HTTPException(
+            status_code=413,
+            detail=f"Fichier trop volumineux (maximum {limit // (1024 * 1024)} Mo).",
+        )
+    return data
+
+
 router = APIRouter(prefix="/api/v1/jobs", tags=["jobs"])
 
 EnqueueFn = Callable[[str], Awaitable[None]]
@@ -70,7 +83,7 @@ async def upload_csv_job(
 ) -> dict[str, str]:
     """Ingest CSV/Excel, run 100% local checks, store in S3, and enqueue DINUM enrichment."""
     started = time.perf_counter()
-    raw_bytes = await file.read()
+    raw_bytes = await _read_bounded(file)
     filename = file.filename or "upload.csv"
 
     try:
@@ -284,7 +297,7 @@ async def import_annuaire_results(
             ),
         )
 
-    raw_bytes = await file.read()
+    raw_bytes = await _read_bounded(file)
     try:
         pa_map = parse_chorus_pro_import(raw_bytes)
     except IngestionError as exc:

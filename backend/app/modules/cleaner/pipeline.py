@@ -130,7 +130,7 @@ def compute_summary_stats(rows: Sequence[Any]) -> dict[str, int]:
             stats["duplicate_siren"] += 1
         if enriched.get("tva_computed"):
             stats["tva_computed"] += 1
-        if "INVALID_TVA" in flags:
+        if "INVALID_TVA" in flags or "TVA_SIREN_MISMATCH" in flags:
             stats["invalid_tva"] += 1
         if enriched.get("dinum_enriched"):
             stats["dinum_enriched"] += 1

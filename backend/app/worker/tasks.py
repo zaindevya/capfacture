@@ -102,6 +102,26 @@ async def run_enrich_csv_job(
                 if res.confidence_score is not None:
                     new_enriched["confidence_score"] = res.confidence_score
 
+                if new_enriched.get("tva_computed") is True and res.status not in {
+                    "VALID",
+                    "FUZZY_MATCH",
+                }:
+                    new_enriched["tva_intra"] = None
+                    new_enriched["tva_valid"] = None
+                    new_enriched["tva_computed"] = False
+                elif (
+                    not new_enriched.get("tva_computed")
+                    and isinstance(new_enriched.get("tva_intra"), str)
+                    and len(new_enriched["tva_intra"]) == 13
+                    and res.matched_siren
+                    and new_enriched["tva_intra"][4:] != res.matched_siren
+                ):
+                    new_enriched["tva_valid"] = False
+                    flags = list(new_enriched.get("flags") or [])
+                    if "TVA_SIREN_MISMATCH" not in flags:
+                        flags.append("TVA_SIREN_MISMATCH")
+                    new_enriched["flags"] = flags
+
                 if (
                     not new_enriched.get("tva_intra")
                     and res.matched_siren

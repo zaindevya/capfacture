@@ -215,6 +215,9 @@ def validate_row(
         result.tva_valid = validate_french_tva(cleaned_tva)
         if not result.tva_valid:
             result.flags.append("INVALID_TVA")
+        elif result.siren_valid and result.siren is not None and cleaned_tva[4:] != result.siren:
+            result.tva_valid = False
+            result.flags.append("TVA_SIREN_MISMATCH")
     elif result.siren_valid and result.siren is not None:
         result.tva_intra = compute_french_tva(result.siren)
         result.tva_valid = True
