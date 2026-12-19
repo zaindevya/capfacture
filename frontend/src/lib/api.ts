@@ -123,9 +123,15 @@ async function parseErrorDetail(res: Response, fallback: string): Promise<string
   return fallback;
 }
 
-export async function uploadCsvJob(file: File): Promise<{ job_id: string }> {
+export async function uploadCsvJob(
+  file: File,
+  clientFolderId?: string
+): Promise<{ job_id: string }> {
   const formData = new FormData();
   formData.append("file", file);
+  if (clientFolderId) {
+    formData.append("client_folder_id", clientFolderId);
+  }
 
   const res = await fetch(`${getApiBaseUrl()}/api/v1/jobs/csv`, {
     method: "POST",
@@ -231,4 +237,149 @@ export async function importAnnuaireResults(
   }
 
   return (await res.json()) as AnnuaireImportResponse;
+}
+
+export interface AuthMeResponse {
+  user: {
+    id: string;
+    email: string;
+  };
+  workspace: {
+    id: string;
+    name: string;
+    pass_tier: string;
+    expires_at: string | null;
+    is_cabinet_active: boolean;
+    has_logo: boolean;
+  };
+}
+
+export interface FolderJobSummary {
+  id: string;
+  status: JobStatus;
+  total_rows: number;
+  created_at: string;
+}
+
+export interface ClientFolderItem {
+  id: string;
+  company_name: string;
+  siren: string | null;
+  created_at: string;
+  jobs: FolderJobSummary[];
+}
+
+export async function requestMagicLink(email: string): Promise<{ message: string }> {
+  const res = await fetch(`${getApiBaseUrl()}/api/v1/auth/magic-link`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email }),
+    credentials: "include",
+  });
+  if (!res.ok) {
+    const msg = await parseErrorDetail(
+      res,
+      "Impossible d'envoyer le lien de connexion. Vérifiez votre adresse e-mail."
+    );
+    throw new ApiError(res.status, msg);
+  }
+  return (await res.json()) as { message: string };
+}
+
+export async function verifyMagicLink(token: string): Promise<AuthMeResponse> {
+  const res = await fetch(`${getApiBaseUrl()}/api/v1/auth/verify`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token }),
+    credentials: "include",
+  });
+  if (!res.ok) {
+    const msg = await parseErrorDetail(
+      res,
+      "Ce lien de connexion est invalide ou a expiré."
+    );
+    throw new ApiError(res.status, msg);
+  }
+  return (await res.json()) as AuthMeResponse;
+}
+
+export async function getAuthMe(): Promise<AuthMeResponse> {
+  const res = await fetch(`${getApiBaseUrl()}/api/v1/auth/me`, {
+    method: "GET",
+    credentials: "include",
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    const msg = await parseErrorDetail(res, "Session non authentifiée.");
+    throw new ApiError(res.status, msg);
+  }
+  return (await res.json()) as AuthMeResponse;
+}
+
+export async function logoutAuth(): Promise<void> {
+  await fetch(`${getApiBaseUrl()}/api/v1/auth/logout`, {
+    method: "POST",
+    credentials: "include",
+  });
+}
+
+export async function listClientFolders(): Promise<ClientFolderItem[]> {
+  const res = await fetch(`${getApiBaseUrl()}/api/v1/folders`, {
+    method: "GET",
+    credentials: "include",
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    const msg = await parseErrorDetail(
+      res,
+      "Impossible de charger les dossiers clients."
+    );
+    throw new ApiError(res.status, msg);
+  }
+  const data = (await res.json()) as { folders: ClientFolderItem[] };
+  return data.folders;
+}
+
+export async function createClientFolder(
+  companyName: string,
+  siren?: string
+): Promise<ClientFolderItem> {
+  const res = await fetch(`${getApiBaseUrl()}/api/v1/folders`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      company_name: companyName,
+      siren: siren?.trim() ? siren.trim() : null,
+    }),
+    credentials: "include",
+  });
+  if (!res.ok) {
+    const msg = await parseErrorDetail(
+      res,
+      "Impossible de créer le dossier client."
+    );
+    throw new ApiError(res.status, msg);
+  }
+  return (await res.json()) as ClientFolderItem;
+}
+
+export async function uploadWorkspaceLogo(
+  file: File
+): Promise<{ has_logo: boolean; message: string }> {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const res = await fetch(`${getApiBaseUrl()}/api/v1/workspace/branding`, {
+    method: "POST",
+    body: formData,
+    credentials: "include",
+  });
+  if (!res.ok) {
+    const msg = await parseErrorDetail(
+      res,
+      "Impossible d'enregistrer le logo du cabinet (PNG ou JPEG, 2 Mo max)."
+    );
+    throw new ApiError(res.status, msg);
+  }
+  return (await res.json()) as { has_logo: boolean; message: string };
 }

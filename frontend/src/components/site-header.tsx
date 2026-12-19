@@ -25,6 +25,12 @@ export function SiteHeader() {
         </Link>
 
         <nav aria-label="Navigation principale" className="flex items-center gap-3">
+          <Link
+            href="/connexion"
+            className="text-sm font-medium text-slate-600 transition-colors hover:text-slate-900"
+          >
+            Espace Cabinet
+          </Link>
           <Button asChild variant="outline" size="sm">
             <Link href="/">
               <Upload className="h-4 w-4" aria-hidden="true" />

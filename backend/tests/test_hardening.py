@@ -32,9 +32,21 @@ def test_production_rejects_default_secret() -> None:
 
 
 @pytest.mark.swe("SWE-SEC-002")
+def test_production_rejects_default_jwt_secret() -> None:
+    """Production refuses to start with the placeholder JWT secret."""
+    with pytest.raises(ValidationError):
+        Settings(app_env="production", cookie_secure=True, anon_session_secret="x" * 40)
+
+
+@pytest.mark.swe("SWE-SEC-002")
 def test_production_accepts_strong_config() -> None:
-    """Production starts with a strong secret and secure cookies."""
-    cfg = Settings(app_env="production", cookie_secure=True, anon_session_secret="x" * 40)
+    """Production starts with strong secrets and secure cookies."""
+    cfg = Settings(
+        app_env="production",
+        cookie_secure=True,
+        anon_session_secret="x" * 40,
+        jwt_secret="y" * 40,
+    )
     assert cfg.app_env == "production"
 
 

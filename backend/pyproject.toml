@@ -39,6 +39,7 @@ asyncio_default_fixture_loop_scope = "function"
 addopts = "--strict-markers"
 markers = [
     "swe(id): Traceability marker linking a test to a Doc 2 SWE-* requirement ID",
+    "integration: Tests requiring local PostgreSQL and MinIO services (excluded from offline CI)",
 ]
 
 [tool.ruff]

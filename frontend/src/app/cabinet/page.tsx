@@ -1,0 +1,370 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  AlertCircle,
+  Building2,
+  CheckCircle2,
+  FolderPlus,
+  ImagePlus,
+  Loader2,
+  LogOut,
+  Upload,
+} from "lucide-react";
+
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  ApiError,
+  AuthMeResponse,
+  ClientFolderItem,
+  createClientFolder,
+  getAuthMe,
+  listClientFolders,
+  logoutAuth,
+  uploadCsvJob,
+  uploadWorkspaceLogo,
+} from "@/lib/api";
+
+export default function CabinetDashboardPage() {
+  const router = useRouter();
+  const logoInputRef = useRef<HTMLInputElement>(null);
+
+  const [auth, setAuth] = useState<AuthMeResponse | null>(null);
+  const [folders, setFolders] = useState<ClientFolderItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const [companyName, setCompanyName] = useState("");
+  const [siren, setSiren] = useState("");
+  const [creatingFolder, setCreatingFolder] = useState(false);
+
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [logoMessage, setLogoMessage] = useState<string | null>(null);
+  const [uploadingFolderId, setUploadingFolderId] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      try {
+        const me = await getAuthMe();
+        if (!active) return;
+        setAuth(me);
+        if (me.workspace.is_cabinet_active) {
+          const list = await listClientFolders();
+          if (active) setFolders(list);
+        }
+      } catch (err) {
+        if (!active) return;
+        if (err instanceof ApiError && err.status === 401) {
+          router.replace("/connexion");
+          return;
+        }
+        setError(err instanceof ApiError ? err.message : "Impossible de charger votre espace.");
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [router]);
+
+  async function handleCreateFolder(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError(null);
+    setCreatingFolder(true);
+    try {
+      const created = await createClientFolder(companyName, siren);
+      setFolders((prev) => [created, ...prev]);
+      setCompanyName("");
+      setSiren("");
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Erreur lors de la création du dossier.");
+    } finally {
+      setCreatingFolder(false);
+    }
+  }
+
+  async function handleLogoChange(file: File) {
+    setError(null);
+    setLogoMessage(null);
+    setUploadingLogo(true);
+    try {
+      const res = await uploadWorkspaceLogo(file);
+      setLogoMessage(res.message);
+      setAuth((prev) =>
+        prev ? { ...prev, workspace: { ...prev.workspace, has_logo: true } } : prev
+      );
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Erreur lors de l'envoi du logo.");
+    } finally {
+      setUploadingLogo(false);
+    }
+  }
+
+  async function handleFolderCsvUpload(folderId: string, file: File) {
+    setError(null);
+    setUploadingFolderId(folderId);
+    try {
+      const { job_id } = await uploadCsvJob(file, folderId);
+      router.push(`/jobs/${job_id}`);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Impossible d'importer ce fichier.");
+      setUploadingFolderId(null);
+    }
+  }
+
+  async function handleLogout() {
+    await logoutAuth();
+    router.replace("/connexion");
+  }
+
+  if (loading) {
+    return (
+      <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-12 text-sm text-slate-700 sm:px-6">
+        <Loader2 className="h-5 w-5 animate-spin text-blue-700" aria-hidden="true" />
+        <span>Chargement de votre espace cabinet…</span>
+      </div>
+    );
+  }
+
+  if (!auth) {
+    return null;
+  }
+
+  const isActive = auth.workspace.is_cabinet_active;
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5">
+        <div>
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+              {auth.workspace.name}
+            </h1>
+            <Badge variant={isActive ? "success" : "default"}>
+              {isActive ? "Pack Cabinet actif" : "Pack Cabinet inactif"}
+            </Badge>
+          </div>
+          <p className="mt-1 text-sm text-slate-600">{auth.user.email}</p>
+        </div>
+
+        <Button variant="outline" size="sm" onClick={handleLogout}>
+          <LogOut className="h-4 w-4" aria-hidden="true" />
+          Se déconnecter
+        </Button>
+      </div>
+
+      {error && (
+        <Alert variant="destructive">
+          <AlertCircle className="h-4 w-4" aria-hidden="true" />
+          <AlertTitle>Action impossible</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+
+      {!isActive ? (
+        <Alert>
+          <Building2 className="h-4 w-4" aria-hidden="true" />
+          <AlertTitle>Aucun Pack Cabinet actif</AlertTitle>
+          <AlertDescription>
+            Votre compte est bien connecté, mais aucun Pack Cabinet actif n&apos;est associé à cet
+            espace. Activez un Pack Cabinet pour créer des dossiers clients isolés, personnaliser
+            vos rapports PDF avec votre logo et débloquer l&apos;ensemble des traitements.
+          </AlertDescription>
+        </Alert>
+      ) : (
+        <div className="grid gap-6 md:grid-cols-3">
+          <div className="space-y-6 md:col-span-1">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Logo du cabinet</CardTitle>
+                <CardDescription>
+                  PNG ou JPEG (2 Mo max) affiché sur vos futurs rapports d&apos;audit PDF.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <input
+                  ref={logoInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg"
+                  className="sr-only"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) void handleLogoChange(file);
+                    e.target.value = "";
+                  }}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full"
+                  disabled={uploadingLogo}
+                  onClick={() => logoInputRef.current?.click()}
+                >
+                  {uploadingLogo ? (
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <ImagePlus className="h-4 w-4" aria-hidden="true" />
+                  )}
+                  {auth.workspace.has_logo ? "Remplacer le logo" : "Importer un logo"}
+                </Button>
+                {logoMessage && (
+                  <p className="flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+                    <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    {logoMessage}
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Nouveau dossier client</CardTitle>
+                <CardDescription>
+                  Isolez les analyses CSV par entreprise cliente.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <form onSubmit={handleCreateFolder} className="space-y-3">
+                  <div>
+                    <label
+                      htmlFor="company_name"
+                      className="block text-xs font-medium text-slate-700"
+                    >
+                      Raison sociale
+                    </label>
+                    <input
+                      id="company_name"
+                      type="text"
+                      required
+                      value={companyName}
+                      onChange={(e) => setCompanyName(e.target.value)}
+                      placeholder="SARL Boulangerie Dupont"
+                      className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-700 focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="siren" className="block text-xs font-medium text-slate-700">
+                      SIREN (optionnel)
+                    </label>
+                    <input
+                      id="siren"
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={11}
+                      value={siren}
+                      onChange={(e) => setSiren(e.target.value)}
+                      placeholder="732829320"
+                      className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-700 focus:outline-none"
+                    />
+                  </div>
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    className="w-full"
+                    disabled={creatingFolder}
+                  >
+                    {creatingFolder ? (
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <FolderPlus className="h-4 w-4" aria-hidden="true" />
+                    )}
+                    Créer le dossier
+                  </Button>
+                </form>
+              </CardContent>
+            </Card>
+          </div>
+
+          <div className="space-y-4 md:col-span-2">
+            <h2 className="text-lg font-semibold text-slate-900">
+              Dossiers clients ({folders.length})
+            </h2>
+
+            {folders.length === 0 ? (
+              <Card>
+                <CardContent className="py-8 text-center text-sm text-slate-600">
+                  Aucun dossier client pour le moment. Créez votre premier dossier à gauche pour
+                  lancer un pré-contrôle dédié.
+                </CardContent>
+              </Card>
+            ) : (
+              folders.map((folder) => {
+                const inputId = `folder-csv-${folder.id}`;
+                const isUploadingThis = uploadingFolderId === folder.id;
+                return (
+                  <Card key={folder.id}>
+                    <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0">
+                      <div>
+                        <CardTitle className="text-base">{folder.company_name}</CardTitle>
+                        <CardDescription>
+                          {folder.siren ? `SIREN ${folder.siren}` : "SIREN non renseigné"}
+                        </CardDescription>
+                      </div>
+                      <div>
+                        <input
+                          id={inputId}
+                          type="file"
+                          accept=".csv,.xlsx,.xls"
+                          className="sr-only"
+                          disabled={isUploadingThis}
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (file) void handleFolderCsvUpload(folder.id, file);
+                            e.target.value = "";
+                          }}
+                        />
+                        <Button asChild variant="outline" size="sm" disabled={isUploadingThis}>
+                          <label htmlFor={inputId} className="cursor-pointer">
+                            {isUploadingThis ? (
+                              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                            ) : (
+                              <Upload className="h-4 w-4" aria-hidden="true" />
+                            )}
+                            Analyser un fichier
+                          </label>
+                        </Button>
+                      </div>
+                    </CardHeader>
+                    {folder.jobs.length > 0 && (
+                      <CardContent className="border-t border-slate-100 pt-3">
+                        <p className="mb-2 text-xs font-medium text-slate-500">
+                          Analyses récentes (conservées 24h)
+                        </p>
+                        <ul className="space-y-1.5 text-sm">
+                          {folder.jobs.map((job) => (
+                            <li key={job.id} className="flex items-center justify-between">
+                              <Link
+                                href={`/jobs/${job.id}`}
+                                className="font-medium text-blue-700 hover:underline"
+                              >
+                                {job.total_rows} lignes — {job.status}
+                              </Link>
+                              <span className="text-xs text-slate-500">
+                                {new Date(job.created_at).toLocaleTimeString("fr-FR", {
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                })}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </CardContent>
+                    )}
+                  </Card>
+                );
+              })
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

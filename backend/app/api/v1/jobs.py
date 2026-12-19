@@ -11,7 +11,17 @@ from collections.abc import AsyncGenerator, Awaitable, Callable
 from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Response, UploadFile
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+    UploadFile,
+)
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -19,12 +29,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
 from app.core.logging import log_event
 from app.core.security import (
+    AuthContext,
     create_signed_anon_token,
+    get_optional_auth,
     get_owned_job,
     get_valid_anon_token_from_request,
     set_anon_cookie,
 )
-from app.db.models import CleanRow, Job
+from app.db.models import CleanRow, ClientFolder, Job
 from app.db.session import get_db
 from app.modules.cleaner.annuaire import EmptyAnnuaireExportError
 from app.modules.cleaner.exporter import (
@@ -80,9 +92,26 @@ async def upload_csv_job(
     db: Annotated[AsyncSession, Depends(get_db)],
     s3: Annotated[S3StorageClient, Depends(get_s3_client)],
     enqueue: Annotated[EnqueueFn, Depends(get_enqueue_fn)],
+    auth: Annotated[AuthContext | None, Depends(get_optional_auth)],
+    client_folder_id: Annotated[uuid.UUID | None, Form()] = None,
 ) -> dict[str, str]:
     """Ingest CSV/Excel, run 100% local checks, store in S3, and enqueue DINUM enrichment."""
     started = time.perf_counter()
+
+    if client_folder_id is not None:
+        if auth is None:
+            raise HTTPException(status_code=404, detail="Dossier client introuvable.")
+        folder = (
+            await db.execute(
+                select(ClientFolder).where(
+                    ClientFolder.id == client_folder_id,
+                    ClientFolder.workspace_id == auth.workspace.id,
+                )
+            )
+        ).scalar_one_or_none()
+        if folder is None:
+            raise HTTPException(status_code=404, detail="Dossier client introuvable.")
+
     raw_bytes = await _read_bounded(file)
     filename = file.filename or "upload.csv"
 
@@ -102,13 +131,23 @@ async def upload_csv_job(
         content_type=file.content_type or "application/octet-stream",
     )
 
-    anon_token = get_valid_anon_token_from_request(request)
-    is_new_token = anon_token is None
-    if anon_token is None:
-        anon_token = create_signed_anon_token()
+    if auth is not None:
+        workspace_id = auth.workspace.id
+        anon_token = None
+        is_new_token = False
+        is_unlocked = auth.is_cabinet_active
+    else:
+        workspace_id = None
+        anon_token = get_valid_anon_token_from_request(request)
+        is_new_token = anon_token is None
+        if anon_token is None:
+            anon_token = create_signed_anon_token()
+        is_unlocked = False
 
     job = Job(
         id=job_id,
+        workspace_id=workspace_id,
+        client_folder_id=client_folder_id,
         anon_session_token=anon_token,
         job_type="CSV_CLEAN",
         status="PENDING",
@@ -116,7 +155,7 @@ async def upload_csv_job(
         total_rows=len(prepared_rows),
         processed_rows=0,
         summary_stats=summary_stats,
-        is_unlocked=False,
+        is_unlocked=is_unlocked,
         input_s3_key=s3_key,
     )
     db.add(job)
@@ -155,17 +194,19 @@ async def stream_job_events(
     job_id: uuid.UUID,
     request: Request,
     db: Annotated[AsyncSession, Depends(get_db)],
+    auth: Annotated[AuthContext | None, Depends(get_optional_auth)],
 ) -> StreamingResponse:
     """Emit SSE progress events every <= 2s until PARTIAL_FREE, COMPLETED, or FAILED."""
     anon_token = get_valid_anon_token_from_request(request)
+    workspace_id = auth.workspace.id if auth is not None else None
     # Validate ownership & 24h TTL upfront before opening the stream
-    await get_owned_job(job_id, db, anon_token)
+    await get_owned_job(job_id, db, anon_token, workspace_id=workspace_id)
 
     async def event_generator() -> AsyncGenerator[str, None]:
         started = time.monotonic()
         while True:
             db.expire_all()
-            current_job = await get_owned_job(job_id, db, anon_token)
+            current_job = await get_owned_job(job_id, db, anon_token, workspace_id=workspace_id)
             eta_seconds: int | None = None
             if (
                 current_job.processed_rows > 0
@@ -196,10 +237,12 @@ async def preview_job(
     job_id: uuid.UUID,
     request: Request,
     db: Annotated[AsyncSession, Depends(get_db)],
+    auth: Annotated[AuthContext | None, Depends(get_optional_auth)],
 ) -> dict[str, Any]:
     """Return summary_stats and rows (strictly capped to first 15 rows when locked)."""
     anon_token = get_valid_anon_token_from_request(request)
-    job = await get_owned_job(job_id, db, anon_token)
+    workspace_id = auth.workspace.id if auth is not None else None
+    job = await get_owned_job(job_id, db, anon_token, workspace_id=workspace_id)
 
     stmt = select(CleanRow).where(CleanRow.job_id == job_id).order_by(CleanRow.row_index)
     if not job.is_unlocked:
@@ -208,6 +251,7 @@ async def preview_job(
     rows = (await db.execute(stmt)).scalars().all()
     return {
         "job_id": str(job.id),
+        "client_folder_id": str(job.client_folder_id) if job.client_folder_id else None,
         "status": job.status,
         "total": job.total_rows,
         "total_rows": job.total_rows,
@@ -232,11 +276,13 @@ async def export_job(
     job_id: uuid.UUID,
     request: Request,
     db: Annotated[AsyncSession, Depends(get_db)],
+    auth: Annotated[AuthContext | None, Depends(get_optional_auth)],
     format: Annotated[str, Query()] = "csv",
 ) -> Response:
     """Export full cleaned CSV/XLSX or Chorus Pro Annuaire .txt ZIP (requires unlock)."""
     anon_token = get_valid_anon_token_from_request(request)
-    job = await get_owned_job(job_id, db, anon_token)
+    workspace_id = auth.workspace.id if auth is not None else None
+    job = await get_owned_job(job_id, db, anon_token, workspace_id=workspace_id)
 
     if not job.is_unlocked:
         raise HTTPException(
@@ -284,10 +330,12 @@ async def import_annuaire_results(
     request: Request,
     file: Annotated[UploadFile, File(...)],
     db: Annotated[AsyncSession, Depends(get_db)],
+    auth: Annotated[AuthContext | None, Depends(get_optional_auth)],
 ) -> dict[str, int]:
     """Import Chorus Pro Annuaire result CSV/TXT and left-join PA status onto clean_rows."""
     anon_token = get_valid_anon_token_from_request(request)
-    job = await get_owned_job(job_id, db, anon_token)
+    workspace_id = auth.workspace.id if auth is not None else None
+    job = await get_owned_job(job_id, db, anon_token, workspace_id=workspace_id)
 
     if not job.is_unlocked:
         raise HTTPException(

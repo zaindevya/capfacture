@@ -26,6 +26,8 @@ from app.modules.cleaner.dinum_client import AIMDRateLimiter, DinumClient, Postg
 from app.storage.s3 import S3StorageClient
 from app.worker.tasks import run_enrich_csv_job, run_purge_expired_data
 
+pytestmark = pytest.mark.integration
+
 
 def _build_20_row_csv() -> bytes:
     lines = ["siren;raison_sociale;adresse;code_postal;tva"]
