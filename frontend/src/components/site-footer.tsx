@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Lock, Mail, Server } from "lucide-react";
 
 import { BrandLogo } from "@/components/brand-logo";
+import { SeoGuidesLinks } from "@/components/seo/SeoGuidesLinks";
 
 export function SiteFooter() {
   return (
@@ -58,6 +59,10 @@ export function SiteFooter() {
                 </Link>
               </li>
             </ul>
+          </div>
+
+          <div className="md:col-span-12">
+            <SeoGuidesLinks />
           </div>
 
           <div className="space-y-2.5 md:col-span-4">

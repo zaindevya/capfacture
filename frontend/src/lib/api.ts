@@ -205,12 +205,16 @@ export async function deleteJob(jobId: string): Promise<{ deleted: boolean }> {
   return (await res.json()) as { deleted: boolean };
 }
 
+export type ExportPreset = "standard" | "pennylane" | "tiime" | "sage_cegid";
+
 export async function downloadJobExport(
   jobId: string,
-  format: "csv" | "xlsx" | "annuaire_txt"
+  format: "csv" | "xlsx" | "annuaire_txt",
+  preset: ExportPreset = "standard"
 ): Promise<{ includedSirens?: number; excludedRows?: number }> {
+  const presetQuery = preset === "standard" ? "" : `&preset=${preset}`;
   const res = await fetch(
-    `${getApiBaseUrl()}/api/v1/jobs/${jobId}/export?format=${format}`,
+    `${getApiBaseUrl()}/api/v1/jobs/${jobId}/export?format=${format}${presetQuery}`,
     {
       method: "GET",
       credentials: "include",

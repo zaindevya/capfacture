@@ -47,6 +47,7 @@ from app.modules.cleaner.exporter import (
     parse_chorus_pro_import,
 )
 from app.modules.cleaner.pipeline import prepare_local_rows
+from app.modules.cleaner.presets import PRESET_NAMES, export_preset_csv, export_preset_xlsx
 from app.modules.cleaner.sniffer import IngestionError, ingest_file
 from app.storage.s3 import S3StorageClient
 from app.worker.app import procrastinate_app
@@ -326,8 +327,19 @@ async def export_job(
     db: Annotated[AsyncSession, Depends(get_db)],
     auth: Annotated[AuthContext | None, Depends(get_optional_auth)],
     format: Annotated[str, Query()] = "csv",
+    preset: Annotated[str, Query()] = "standard",
 ) -> Response:
-    """Export full cleaned CSV/XLSX or Chorus Pro Annuaire .txt ZIP (requires unlock)."""
+    """Export full cleaned CSV/XLSX or Chorus Pro Annuaire .txt ZIP (requires unlock).
+
+    `preset` (standard|pennylane|tiime|sage_cegid) only reshapes columns of the csv/xlsx
+    file locally for a manual import; nothing is transmitted to any PA.
+    """
+    if preset not in PRESET_NAMES:
+        raise HTTPException(
+            status_code=400,
+            detail="Préréglage d'export non pris en charge. "
+            "Utilisez standard, pennylane, tiime ou sage_cegid.",
+        )
     anon_token = get_valid_anon_token_from_request(request)
     workspace_id = auth.workspace.id if auth is not None else None
     job = await get_owned_job(job_id, db, anon_token, workspace_id=workspace_id)
@@ -341,19 +353,28 @@ async def export_job(
     stmt = select(CleanRow).where(CleanRow.job_id == job_id).order_by(CleanRow.row_index)
     rows = list((await db.execute(stmt)).scalars().all())
 
+    suffix = "" if preset == "standard" else f"_{preset}"
     if format == "csv":
-        content = export_rows_to_csv(rows)
+        content = (
+            export_rows_to_csv(rows) if preset == "standard" else export_preset_csv(rows, preset)
+        )
         return Response(
             content=content,
             media_type="text/csv; charset=utf-8",
-            headers={"Content-Disposition": f'attachment; filename="tierscheck_{job_id}.csv"'},
+            headers={
+                "Content-Disposition": f'attachment; filename="tierscheck{suffix}_{job_id}.csv"'
+            },
         )
     if format == "xlsx":
-        content = export_rows_to_xlsx(rows)
+        content = (
+            export_rows_to_xlsx(rows) if preset == "standard" else export_preset_xlsx(rows, preset)
+        )
         return Response(
             content=content,
             media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            headers={"Content-Disposition": f'attachment; filename="tierscheck_{job_id}.xlsx"'},
+            headers={
+                "Content-Disposition": f'attachment; filename="tierscheck{suffix}_{job_id}.xlsx"'
+            },
         )
     if format == "annuaire_txt":
         try:

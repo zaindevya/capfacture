@@ -27,7 +27,15 @@ import {
   downloadJobExport,
   importAnnuaireResults,
   type AnnuaireImportResponse,
+  type ExportPreset,
 } from "@/lib/api";
+
+const PRESET_OPTIONS: { value: ExportPreset; label: string }[] = [
+  { value: "standard", label: "Standard TiersCheck (export complet)" },
+  { value: "pennylane", label: "Pennylane (import clients)" },
+  { value: "tiime", label: "Tiime (import clients)" },
+  { value: "sage_cegid", label: "Sage / Cegid (plan tiers, ;)" },
+];
 
 interface UnlockedPanelProps {
   jobId: string;
@@ -40,6 +48,7 @@ export function UnlockedPanel({ jobId, onAnnuaireImported }: UnlockedPanelProps)
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [annuaireNote, setAnnuaireNote] = useState<string | null>(null);
+  const [preset, setPreset] = useState<ExportPreset>("standard");
   const [importSummary, setImportSummary] = useState<AnnuaireImportResponse | null>(null);
 
   async function handleExport(format: "csv" | "xlsx" | "annuaire_txt") {
@@ -49,7 +58,7 @@ export function UnlockedPanel({ jobId, onAnnuaireImported }: UnlockedPanelProps)
     }
     setDownloading(format);
     try {
-      const meta = await downloadJobExport(jobId, format);
+      const meta = await downloadJobExport(jobId, format, preset);
       if (format === "annuaire_txt" && meta.includedSirens !== undefined) {
         const excluded = meta.excludedRows ?? 0;
         setAnnuaireNote(
@@ -105,6 +114,28 @@ export function UnlockedPanel({ jobId, onAnnuaireImported }: UnlockedPanelProps)
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-3">
+            <div className="w-full space-y-1">
+              <label htmlFor="export-preset" className="text-xs font-semibold text-slate-800">
+                Export prêt pour votre logiciel (Pennylane, Tiime, Sage/Cegid)
+              </label>
+              <select
+                id="export-preset"
+                value={preset}
+                onChange={(e) => setPreset(e.target.value as ExportPreset)}
+                className="block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+              >
+                {PRESET_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+              <p className="text-xs text-slate-600">
+                Les préréglages mettent en forme les colonnes localement pour un import manuel : aucune
+                connexion ni transmission vers une Plateforme Agréée. Vérifiez l&apos;en-tête avec le
+                modèle d&apos;import de votre logiciel.
+              </p>
+            </div>
             <Button
               variant="primary"
               disabled={downloading !== null}
