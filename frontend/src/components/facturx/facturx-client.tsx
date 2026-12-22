@@ -131,9 +131,9 @@ export function FacturXClient() {
       setValidationResult(res);
     } catch (err) {
       setValidateError(
-        err instanceof ApiError
+        err instanceof ApiError && err.message.trim()
           ? err.message
-          : "Une erreur est survenue lors de la validation du fichier Factur-X."
+          : "Impossible de joindre le serveur de validation Factur-X. Vérifiez votre connexion et réessayez dans quelques instants."
       );
     } finally {
       setValidating(false);
@@ -232,9 +232,9 @@ export function FacturXClient() {
       URL.revokeObjectURL(url);
     } catch (err) {
       setGenerateError(
-        err instanceof ApiError
+        err instanceof ApiError && err.message.trim()
           ? err.message
-          : "Impossible de générer le spécimen Factur-X."
+          : "Impossible de joindre le serveur de génération Factur-X. Vérifiez votre connexion et réessayez dans quelques instants."
       );
     } finally {
       setGenerating(false);
