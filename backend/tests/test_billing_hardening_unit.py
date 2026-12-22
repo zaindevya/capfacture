@@ -81,12 +81,12 @@ async def _call(
         app.dependency_overrides.clear()
 
 
-def _auth(*, cabinet: bool) -> AuthContext:
+def _auth(*, tier: str = "NONE") -> AuthContext:
     workspace = Workspace(
         id=uuid.uuid4(),
-        name="Cabinet",
-        pass_tier="CABINET" if cabinet else "NONE",
-        expires_at=datetime.now(UTC) + timedelta(days=60) if cabinet else None,
+        name="Workspace",
+        pass_tier=tier,
+        expires_at=datetime.now(UTC) + timedelta(days=60) if tier in ("PME", "CABINET") else None,
     )
     return AuthContext(
         user=User(id=uuid.uuid4(), workspace_id=workspace.id, email="expert@cabinet.fr"),
@@ -103,7 +103,7 @@ def _auth(*, cabinet: bool) -> AuthContext:
 async def test_checkout_rejected_when_job_expires_in_less_than_two_hours(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """SME_UNLOCK checkout returns 409 (French) when < 2h of TTL remain; Stripe is not called."""
+    """PME_PASS checkout with job_id returns 409 when < 2h of TTL remain; Stripe is not called."""
     job = _csv_job(hours_left=1.5)
 
     async def _owned(*_: Any, **__: Any) -> Job:
@@ -118,7 +118,8 @@ async def test_checkout_rejected_when_job_expires_in_less_than_two_hours(
         fake_db=_FakeAsyncSession(),
         payload=None,
         path="/api/v1/billing/checkout",
-        json={"plan": "SME_UNLOCK", "job_id": str(job.id)},
+        json={"plan": "PME_PASS", "job_id": str(job.id)},
+        auth=_auth(tier="NONE"),
         monkeypatch=monkeypatch,
     )
     assert resp.status_code == 409
@@ -130,7 +131,7 @@ async def test_checkout_rejected_when_job_expires_in_less_than_two_hours(
 
 @pytest.mark.swe("SWE-WRK-001")
 async def test_checkout_allowed_with_enough_ttl(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A job with plenty of TTL still reaches Stripe."""
+    """A job with plenty of TTL still reaches Stripe for PME_PASS."""
     job = _csv_job(hours_left=10)
 
     async def _owned(*_: Any, **__: Any) -> Job:
@@ -142,16 +143,60 @@ async def test_checkout_allowed_with_enough_ttl(monkeypatch: pytest.MonkeyPatch)
     monkeypatch.setattr(billing_module, "get_owned_job", _owned)
     monkeypatch.setattr(billing_module, "create_stripe_checkout_session", _stripe)
     monkeypatch.setattr(settings, "stripe_secret_key", "sk_test_1")
-    monkeypatch.setattr(settings, "stripe_price_sme_unlock", "price_1")
+    monkeypatch.setattr(settings, "stripe_price_pme_pass", "price_1")
     resp = await _call(
         fake_db=_FakeAsyncSession(),
         payload=None,
         path="/api/v1/billing/checkout",
-        json={"plan": "SME_UNLOCK", "job_id": str(job.id)},
+        json={"plan": "PME_PASS", "job_id": str(job.id)},
+        auth=_auth(tier="NONE"),
         monkeypatch=monkeypatch,
     )
     assert resp.status_code == 200
     assert resp.json() == {"checkout_url": "https://checkout.stripe.test/s"}
+
+
+@pytest.mark.swe("SWE-WRK-001")
+async def test_pme_checkout_rejected_when_pme_or_cabinet_already_active(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """PME_PASS purchase while PME or CABINET is active is refused with 409."""
+    monkeypatch.setattr(settings, "stripe_secret_key", "sk_test_1")
+    monkeypatch.setattr(settings, "stripe_price_pme_pass", "price_1")
+    for tier in ("PME", "CABINET"):
+        resp = await _call(
+            fake_db=_FakeAsyncSession(),
+            payload=None,
+            path="/api/v1/billing/checkout",
+            json={"plan": "PME_PASS"},
+            auth=_auth(tier=tier),
+            monkeypatch=monkeypatch,
+        )
+        assert resp.status_code == 409
+
+
+@pytest.mark.swe("SWE-WRK-002")
+async def test_pme_workspace_can_upgrade_to_cabinet_pass(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An active PME workspace is allowed to upgrade to CABINET_PASS."""
+
+    async def _stripe(**_: Any) -> str:
+        return "https://checkout.stripe.test/cab"
+
+    monkeypatch.setattr(billing_module, "create_stripe_checkout_session", _stripe)
+    monkeypatch.setattr(settings, "stripe_secret_key", "sk_test_1")
+    monkeypatch.setattr(settings, "stripe_price_cabinet_pass", "price_2")
+    resp = await _call(
+        fake_db=_FakeAsyncSession(),
+        payload=None,
+        path="/api/v1/billing/checkout",
+        json={"plan": "CABINET_PASS"},
+        auth=_auth(tier="PME"),
+        monkeypatch=monkeypatch,
+    )
+    assert resp.status_code == 200
+    assert resp.json() == {"checkout_url": "https://checkout.stripe.test/cab"}
 
 
 @pytest.mark.swe("SWE-WRK-002")
@@ -166,7 +211,7 @@ async def test_cabinet_checkout_rejected_when_pack_already_active(
         payload=None,
         path="/api/v1/billing/checkout",
         json={"plan": "CABINET_PASS"},
-        auth=_auth(cabinet=True),
+        auth=_auth(tier="CABINET"),
         monkeypatch=monkeypatch,
     )
     assert resp.status_code == 409
@@ -186,7 +231,7 @@ async def test_cabinet_checkout_closed_when_configured_end_date_is_past(
         payload=None,
         path="/api/v1/billing/checkout",
         json={"plan": "CABINET_PASS"},
-        auth=_auth(cabinet=False),
+        auth=_auth(tier="NONE"),
         monkeypatch=monkeypatch,
     )
     assert resp.status_code == 503
@@ -212,10 +257,11 @@ def test_cabinet_expiry_never_earlier_than_thirty_days() -> None:
 
 @pytest.mark.swe("SWE-WRK-001")
 async def test_webhook_handles_async_payment_succeeded(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Delayed payment methods (SEPA) unlock the job via async_payment_succeeded."""
+    """Delayed payment methods (SEPA) activate PME_PASS and unlock the job."""
     monkeypatch.setattr(settings, "stripe_webhook_secret", "whsec_test")
+    ws = Workspace(id=uuid.uuid4(), name="PME", pass_tier="NONE", expires_at=None)
     job = _csv_job(hours_left=20)
-    db = _FakeAsyncSession(jobs={job.id: job})
+    db = _FakeAsyncSession(jobs={job.id: job}, workspaces={ws.id: ws})
     enqueued: list[str] = []
 
     async def _enqueue(job_id: str) -> None:
@@ -226,13 +272,14 @@ async def test_webhook_handles_async_payment_succeeded(monkeypatch: pytest.Monke
         payload=_event(
             "evt_async_1",
             "checkout.session.async_payment_succeeded",
-            {"plan": "SME_UNLOCK", "job_id": str(job.id)},
+            {"plan": "PME_PASS", "workspace_id": str(ws.id), "job_id": str(job.id)},
         ),
         path="/api/v1/webhooks/stripe",
         enqueue=_enqueue,
         monkeypatch=monkeypatch,
     )
     assert resp.status_code == 200 and resp.json() == {"status": "ok"}
+    assert ws.pass_tier == "PME"
     assert job.is_unlocked is True and job.status == "RUNNING"
     assert enqueued == [str(job.id)]
 
@@ -243,14 +290,15 @@ async def test_webhook_unpaid_completed_session_is_ignored(
 ) -> None:
     """checkout.session.completed with payment_status=unpaid must not unlock anything."""
     monkeypatch.setattr(settings, "stripe_webhook_secret", "whsec_test")
+    ws = Workspace(id=uuid.uuid4(), name="PME", pass_tier="NONE", expires_at=None)
     job = _csv_job(hours_left=20)
-    db = _FakeAsyncSession(jobs={job.id: job})
+    db = _FakeAsyncSession(jobs={job.id: job}, workspaces={ws.id: ws})
     resp = await _call(
         fake_db=db,
         payload=_event(
             "evt_unpaid",
             "checkout.session.completed",
-            {"plan": "SME_UNLOCK", "job_id": str(job.id)},
+            {"plan": "PME_PASS", "workspace_id": str(ws.id), "job_id": str(job.id)},
             paid=False,
         ),
         path="/api/v1/webhooks/stripe",
@@ -267,8 +315,9 @@ async def test_webhook_expired_job_is_failed_and_alerts(
 ) -> None:
     """Paid-but-expired job: FAILED (never stuck RUNNING), CRITICAL log, nothing enqueued."""
     monkeypatch.setattr(settings, "stripe_webhook_secret", "whsec_test")
+    ws = Workspace(id=uuid.uuid4(), name="PME", pass_tier="NONE", expires_at=None)
     job = _csv_job(hours_left=-1, status="RUNNING")
-    db = _FakeAsyncSession(jobs={job.id: job})
+    db = _FakeAsyncSession(jobs={job.id: job}, workspaces={ws.id: ws})
     enqueued: list[str] = []
 
     async def _enqueue(job_id: str) -> None:
@@ -280,7 +329,7 @@ async def test_webhook_expired_job_is_failed_and_alerts(
             payload=_event(
                 "evt_exp_1",
                 "checkout.session.completed",
-                {"plan": "SME_UNLOCK", "job_id": str(job.id)},
+                {"plan": "PME_PASS", "workspace_id": str(ws.id), "job_id": str(job.id)},
             ),
             path="/api/v1/webhooks/stripe",
             enqueue=_enqueue,
@@ -301,14 +350,15 @@ async def test_webhook_missing_job_alerts_without_error(
 ) -> None:
     """A purged job at payment time returns 200 (no Stripe retry storm) with a CRITICAL alert."""
     monkeypatch.setattr(settings, "stripe_webhook_secret", "whsec_test")
+    ws = Workspace(id=uuid.uuid4(), name="PME", pass_tier="NONE", expires_at=None)
     missing = uuid.uuid4()
     with caplog.at_level(logging.CRITICAL, logger="capfacture"):
         resp = await _call(
-            fake_db=_FakeAsyncSession(),
+            fake_db=_FakeAsyncSession(workspaces={ws.id: ws}),
             payload=_event(
                 "evt_missing",
                 "checkout.session.completed",
-                {"plan": "SME_UNLOCK", "job_id": str(missing)},
+                {"plan": "PME_PASS", "workspace_id": str(ws.id), "job_id": str(missing)},
             ),
             path="/api/v1/webhooks/stripe",
             enqueue=lambda _: None,
@@ -324,8 +374,9 @@ async def test_webhook_enqueue_failure_rolls_back_event_and_returns_500(
 ) -> None:
     """If deferring fails, the StripeEvent row is deleted and 500 makes Stripe retry cleanly."""
     monkeypatch.setattr(settings, "stripe_webhook_secret", "whsec_test")
+    ws = Workspace(id=uuid.uuid4(), name="PME", pass_tier="NONE", expires_at=None)
     job = _csv_job(hours_left=20)
-    db = _FakeAsyncSession(jobs={job.id: job})
+    db = _FakeAsyncSession(jobs={job.id: job}, workspaces={ws.id: ws})
     calls = {"n": 0}
 
     async def _flaky_enqueue(job_id: str) -> None:
@@ -336,7 +387,7 @@ async def test_webhook_enqueue_failure_rolls_back_event_and_returns_500(
     payload = _event(
         "evt_retry_1",
         "checkout.session.completed",
-        {"plan": "SME_UNLOCK", "job_id": str(job.id)},
+        {"plan": "PME_PASS", "workspace_id": str(ws.id), "job_id": str(job.id)},
     )
     first = await _call(
         fake_db=db,

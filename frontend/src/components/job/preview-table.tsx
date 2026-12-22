@@ -73,9 +73,9 @@ export function PreviewTable({ rows, totalRows, isUnlocked }: PreviewTableProps)
           <p className="mt-1 text-xs text-slate-600">
             {isUnlocked
               ? "Fichier complet déverrouillé. Comparaison des données d'origine et des données SIRENE."
-              : totalRows <= 15
+              : totalRows <= 100
                 ? "Aperçu complet des lignes analysées (comparaison données d'origine et SIRENE)."
-                : "L'aperçu gratuit affiche les 15 premières lignes enrichies via l'API SIRENE."}
+                : "L'aperçu gratuit affiche les 100 premières lignes enrichies via l'API SIRENE."}
           </p>
         </div>
 

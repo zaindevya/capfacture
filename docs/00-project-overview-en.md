@@ -56,8 +56,8 @@ CapFacture bridges this gap ahead of the legal deadline. It enables business own
 ### Small & Medium-Sized Businesses (TPE / PME)
 *1 to 50 employees, currently invoicing with Word, Excel, or legacy software.*
 - **Frictionless Entry:** Upload a client spreadsheet or sample PDF invoice with no account creation required, or test immediately with zero data exposure using the built-in synthetic sample file, interactive preview, and example PDF audit.
-- **Immediate Free Preview:** Receive cleaned results for the **first 15 client rows** and **1 complete PDF invoice audit** at no cost.
-- **One-Time Unlock:** Unlock the full cleaned client file, national directory batch exports, and complete audit report via a single payment (**€79 excl. VAT** per file).
+- **Free TPE Tier (up to 100 clients):** Full local checks, full DINUM/SIRENE enrichment, CSV/Excel export, and Chorus Pro `.txt` batches for files up to **100 client rows**, plus **1 complete PDF invoice audit** and Factur-X 1.10 tools — no account required.
+- **Pass PME (€49 excl. VAT, one-time through Oct 31, 2027):** Unlimited client files (up to 25 MB, re-uploads included), unlimited Chorus Pro Annuaire exports, and **10 PDF invoice audits** for one company (no recurring subscription).
 
 ### Accounting Firms (*Cabinets d'Expertise Comptable*)
 *Managing 30 to 300 SME/TPE client portfolios ahead of September 2027.*

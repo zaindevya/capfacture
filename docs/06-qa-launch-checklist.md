@@ -11,7 +11,7 @@
 - [ ] GitHub Actions CI pipeline is green on `master`.
 
 ## 2. Live External Integration Dry-Runs
-- [ ] **Stripe Live**: Complete a real €79 excl. VAT (`SME_UNLOCK`) and €299 excl. VAT (`CABINET_PASS`) checkout; verify webhook delivery (`200 OK`), job unlock (`16+` DINUM enrichment), and B2B VAT invoice generation.
+- [ ] **Stripe Live**: Complete a real €49 excl. VAT (`PME_PASS`) and €299 excl. VAT (`CABINET_PASS`) checkout; verify webhook delivery (`200 OK`), job unlock (`101+` DINUM enrichment), and B2B VAT invoice generation.
 - [ ] **Chorus Pro Annuaire**: Upload a generated `.txt` chunk (`<= 5,000` SIRENs, `<= 900 KB`) to `facturation.chorus-pro.gouv.fr`, download the result CSV, and re-import via `POST /api/v1/jobs/{id}/annuaire-import`.
 - [ ] **Vertex AI EU (`europe-west9`)**: Run real PDF audit benchmark on 10 native PDFs and 5 scanned/skewed 200 DPI PDFs; verify `>= 95%` recall on the 4 CGI 2027 mentions.
 - [ ] **Brevo Magic Link**: Verify inbox delivery (Gmail, Outlook, OVH) with SPF/DKIM/DMARC passing.

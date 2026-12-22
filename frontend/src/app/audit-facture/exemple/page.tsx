@@ -135,8 +135,8 @@ export default function AuditFactureExemplePage() {
             Exemple d&apos;audit de conformité
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Atelier Horizon Conseil SAS → Studio Lumière SARL · Facture FAC-2026-0418 · 2 400,00 € HT
-            / 2 880,00 € TTC
+            Atelier Horizon Conseil SAS → Studio Lumière SARL · Facture FAC-2026-0418 ·
+            2&nbsp;400,00&nbsp;€&nbsp;HT / 2&nbsp;880,00&nbsp;€&nbsp;TTC
           </p>
         </div>
 

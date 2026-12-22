@@ -56,7 +56,7 @@ def get_billing_enqueue_fn() -> EnqueueFn:
 class CheckoutRequest(BaseModel):
     """Request body to initiate a Stripe Checkout session."""
 
-    plan: Literal["SME_UNLOCK", "CABINET_PASS"]
+    plan: Literal["PME_PASS", "CABINET_PASS"]
     job_id: uuid.UUID | None = None
 
 
@@ -67,24 +67,42 @@ async def create_checkout(
     db: Annotated[AsyncSession, Depends(get_db)],
     auth: Annotated[AuthContext | None, Depends(get_optional_auth)],
 ) -> dict[str, str]:
-    """Create a Stripe Checkout Session for SME_UNLOCK (79 € HT) or CABINET_PASS (299 € HT)."""
-    if payload.plan == "SME_UNLOCK":
-        if payload.job_id is None:
-            raise HTTPException(
-                status_code=400,
-                detail="L'identifiant du traitement (job_id) est requis pour le déblocage fichier.",
-            )
+    """Create a Stripe Checkout Session for PME_PASS (49 € HT) or CABINET_PASS (299 € HT)."""
+    if auth is None:
+        detail = (
+            "Authentification requise pour souscrire au Pass PME."
+            if payload.plan == "PME_PASS"
+            else "Authentification requise pour souscrire au Pack Cabinet."
+        )
+        raise HTTPException(status_code=401, detail=detail)
 
+    if payload.plan == "PME_PASS" and (auth.is_pme_active or auth.is_cabinet_active):
+        raise HTTPException(
+            status_code=409,
+            detail="Votre espace dispose déjà d'un Pass PME ou d'un Pack Cabinet actif.",
+        )
+
+    if payload.plan == "CABINET_PASS" and auth.is_cabinet_active:
+        raise HTTPException(
+            status_code=409,
+            detail="Votre espace dispose déjà d'un Pack Cabinet actif.",
+        )
+
+    if not is_cabinet_pass_sellable(settings.cabinet_pass_expiry):
+        label = "Le Pass PME" if payload.plan == "PME_PASS" else "Le Pack Cabinet"
+        raise HTTPException(
+            status_code=503,
+            detail=f"{label} n'est plus disponible à la vente.",
+        )
+
+    if payload.job_id is not None:
         anon_token = get_valid_anon_token_from_request(request)
-        workspace_id = auth.workspace.id if auth is not None else None
-        job = await get_owned_job(payload.job_id, db, anon_token, workspace_id=workspace_id)
-
-        if job.is_unlocked:
-            raise HTTPException(
-                status_code=409,
-                detail="Ce traitement est déjà débloqué.",
-            )
-
+        job = await get_owned_job(
+            payload.job_id,
+            db,
+            anon_token,
+            workspace_id=auth.workspace.id,
+        )
         if job.expires_at - datetime.now(UTC) < MIN_CHECKOUT_TTL:
             raise HTTPException(
                 status_code=409,
@@ -94,58 +112,28 @@ async def create_checkout(
                 ),
             )
 
-        if not settings.stripe_secret_key or not settings.stripe_price_sme_unlock:
-            raise HTTPException(
-                status_code=503,
-                detail="Le paiement en ligne Stripe n'est pas configuré sur cet environnement.",
-            )
-
-        success_url, cancel_url = build_checkout_urls("SME_UNLOCK", job.id)
-        checkout_url = await create_stripe_checkout_session(
-            price_id=settings.stripe_price_sme_unlock,
-            metadata={"plan": "SME_UNLOCK", "job_id": str(job.id)},
-            success_url=success_url,
-            cancel_url=cancel_url,
-            customer_email=auth.user.email if auth is not None else None,
-        )
-        log_event(
-            logging.INFO,
-            "stripe_checkout_created",
-            module="billing",
-            plan="SME_UNLOCK",
-            job_id=job.id,
-        )
-        return {"checkout_url": checkout_url}
-
-    # CABINET_PASS
-    if auth is None:
-        raise HTTPException(
-            status_code=401,
-            detail="Authentification requise pour souscrire au Pack Cabinet.",
-        )
-
-    if auth.is_cabinet_active:
-        raise HTTPException(
-            status_code=409,
-            detail="Votre espace dispose déjà d'un Pack Cabinet actif.",
-        )
-
-    if not is_cabinet_pass_sellable(settings.cabinet_pass_expiry):
-        raise HTTPException(
-            status_code=503,
-            detail="Le Pack Cabinet n'est plus disponible à la vente.",
-        )
-
-    if not settings.stripe_secret_key or not settings.stripe_price_cabinet_pass:
+    price_id = (
+        settings.stripe_price_pme_pass
+        if payload.plan == "PME_PASS"
+        else settings.stripe_price_cabinet_pass
+    )
+    if not settings.stripe_secret_key or not price_id:
         raise HTTPException(
             status_code=503,
             detail="Le paiement en ligne Stripe n'est pas configuré sur cet environnement.",
         )
 
-    success_url, cancel_url = build_checkout_urls("CABINET_PASS", None)
+    metadata: dict[str, str] = {
+        "plan": payload.plan,
+        "workspace_id": str(auth.workspace.id),
+    }
+    if payload.job_id is not None:
+        metadata["job_id"] = str(payload.job_id)
+
+    success_url, cancel_url = build_checkout_urls(payload.plan, payload.job_id)
     checkout_url = await create_stripe_checkout_session(
-        price_id=settings.stripe_price_cabinet_pass,
-        metadata={"plan": "CABINET_PASS", "workspace_id": str(auth.workspace.id)},
+        price_id=price_id,
+        metadata=metadata,
         success_url=success_url,
         cancel_url=cancel_url,
         customer_email=auth.user.email,
@@ -154,8 +142,9 @@ async def create_checkout(
         logging.INFO,
         "stripe_checkout_created",
         module="billing",
-        plan="CABINET_PASS",
+        plan=payload.plan,
         workspace_id=str(auth.workspace.id),
+        job_id=payload.job_id,
     )
     return {"checkout_url": checkout_url}
 
@@ -182,16 +171,18 @@ async def _forget_stripe_event(db: AsyncSession, event_row: StripeEvent, event_i
         )
 
 
-async def _handle_sme_unlock(
+async def _claim_and_unlock_job(
     db: AsyncSession,
     enqueue: EnqueueFn,
     *,
+    workspace_id: uuid.UUID,
     event_row: StripeEvent,
     event_id: str,
     event_type: str,
+    plan: str,
     raw_job_id: str,
 ) -> dict[str, str] | None:
-    """Unlock a paid job. Return a response dict, or None when the metadata is unusable."""
+    """Claim an optional triggering job for ``workspace_id``, unlock it, and enqueue CSV."""
     try:
         job_id = uuid.UUID(raw_job_id)
     except ValueError:
@@ -200,7 +191,6 @@ async def _handle_sme_unlock(
     job = await db.get(Job, job_id)
     now = datetime.now(UTC)
     if job is None or job.expires_at < now:
-        # Customer paid for a file that is already purged/expired: never leave it RUNNING.
         if job is not None:
             job.status = "FAILED"
         await db.commit()
@@ -211,11 +201,13 @@ async def _handle_sme_unlock(
             event_id=event_id,
             event_type=event_type,
             job_id=job_id,
-            plan="SME_UNLOCK",
+            plan=plan,
             reason="EXPIRED_AT_PAYMENT",
         )
         return {"status": "expired_refund_required"}
 
+    job.workspace_id = workspace_id
+    job.anon_session_token = None
     job.is_unlocked = True
     is_csv = job.job_type == "CSV_CLEAN"
     if is_csv and job.status in {"PARTIAL_FREE", "PENDING"}:
@@ -238,26 +230,22 @@ async def _handle_sme_unlock(
             await _forget_stripe_event(db, event_row, event_id)
             raise _enqueue_failed_http_error() from exc
 
-    log_event(
-        logging.INFO,
-        "stripe_webhook_processed",
-        module="billing",
-        event_id=event_id,
-        event_type=event_type,
-        plan="SME_UNLOCK",
-        job_id=job.id,
-    )
     return {"status": "ok"}
 
 
-async def _handle_cabinet_pass(
+async def _handle_workspace_pass(
     db: AsyncSession,
+    enqueue: EnqueueFn,
     *,
+    target_tier: Literal["PME", "CABINET"],
+    plan: str,
+    event_row: StripeEvent,
     event_id: str,
     event_type: str,
     raw_workspace_id: str,
+    raw_job_id: str | None = None,
 ) -> dict[str, str] | None:
-    """Activate a Cabinet Pack. Return a response dict, or None when the metadata is unusable."""
+    """Activate a workspace pass (PME or CABINET) and optionally unlock a triggering job."""
     try:
         workspace_id = uuid.UUID(raw_workspace_id)
     except ValueError:
@@ -270,8 +258,36 @@ async def _handle_cabinet_pass(
     new_expiry = resolve_cabinet_pass_expiry(settings.cabinet_pass_expiry)
     if workspace.expires_at is not None and workspace.expires_at > new_expiry:
         new_expiry = workspace.expires_at
-    workspace.pass_tier = "CABINET"
+
+    if target_tier == "CABINET" or workspace.pass_tier != "CABINET":
+        workspace.pass_tier = target_tier
     workspace.expires_at = new_expiry
+
+    if raw_job_id:
+        outcome = await _claim_and_unlock_job(
+            db,
+            enqueue,
+            workspace_id=workspace.id,
+            event_row=event_row,
+            event_id=event_id,
+            event_type=event_type,
+            plan=plan,
+            raw_job_id=raw_job_id,
+        )
+        if outcome is not None:
+            if outcome == {"status": "ok"}:
+                log_event(
+                    logging.INFO,
+                    "stripe_webhook_processed",
+                    module="billing",
+                    event_id=event_id,
+                    event_type=event_type,
+                    plan=plan,
+                    workspace_id=str(workspace.id),
+                    job_id=raw_job_id,
+                )
+            return outcome
+
     await db.commit()
     log_event(
         logging.INFO,
@@ -279,7 +295,7 @@ async def _handle_cabinet_pass(
         module="billing",
         event_id=event_id,
         event_type=event_type,
-        plan="CABINET_PASS",
+        plan=plan,
         workspace_id=str(workspace.id),
     )
     return {"status": "ok"}
@@ -352,21 +368,29 @@ async def stripe_webhook(
             plan = metadata.get("plan")
             outcome: dict[str, str] | None = None
 
-            if plan == "SME_UNLOCK" and metadata.get("job_id"):
-                outcome = await _handle_sme_unlock(
+            if plan == "PME_PASS" and metadata.get("workspace_id"):
+                outcome = await _handle_workspace_pass(
                     db,
                     enqueue,
+                    target_tier="PME",
+                    plan="PME_PASS",
                     event_row=event_row,
                     event_id=event_id,
                     event_type=event_type,
-                    raw_job_id=str(metadata["job_id"]),
+                    raw_workspace_id=str(metadata["workspace_id"]),
+                    raw_job_id=metadata.get("job_id"),
                 )
             elif plan == "CABINET_PASS" and metadata.get("workspace_id"):
-                outcome = await _handle_cabinet_pass(
+                outcome = await _handle_workspace_pass(
                     db,
+                    enqueue,
+                    target_tier="CABINET",
+                    plan="CABINET_PASS",
+                    event_row=event_row,
                     event_id=event_id,
                     event_type=event_type,
                     raw_workspace_id=str(metadata["workspace_id"]),
+                    raw_job_id=metadata.get("job_id"),
                 )
             if outcome is not None:
                 return outcome

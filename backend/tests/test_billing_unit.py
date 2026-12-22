@@ -12,8 +12,13 @@ import stripe
 
 from app.api.v1.billing import get_billing_enqueue_fn
 from app.config import settings
-from app.core.security import ANON_COOKIE_NAME, create_signed_anon_token
-from app.db.models import Job, StripeEvent, Workspace
+from app.core.security import (
+    ANON_COOKIE_NAME,
+    AuthContext,
+    create_signed_anon_token,
+    get_optional_auth,
+)
+from app.db.models import Job, StripeEvent, User, Workspace
 from app.db.session import get_db
 from app.main import app
 
@@ -110,10 +115,15 @@ async def test_webhook_invalid_signature_returns_400(monkeypatch: pytest.MonkeyP
 
 
 @pytest.mark.swe("SWE-WRK-001")
-async def test_webhook_sme_unlock_and_idempotent_replay(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Valid checkout.session.completed unlocks job & enqueues once; replay is idempotent."""
+async def test_webhook_pme_pass_activates_workspace_and_unlocks_job(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Valid PME_PASS webhook sets pass_tier='PME', unlocks optional job_id, & is idempotent."""
     monkeypatch.setattr(settings, "stripe_webhook_secret", "whsec_test")
+    monkeypatch.setattr(settings, "cabinet_pass_expiry", "2027-10-31T23:59:59Z")
 
+    ws_id = uuid.uuid4()
+    workspace = Workspace(id=ws_id, name="PME Test", pass_tier="NONE", expires_at=None)
     job_id = uuid.uuid4()
     job = Job(
         id=job_id,
@@ -123,7 +133,7 @@ async def test_webhook_sme_unlock_and_idempotent_replay(monkeypatch: pytest.Monk
         is_unlocked=False,
         expires_at=datetime.now(UTC) + timedelta(hours=23),
     )
-    fake_db = _FakeAsyncSession(jobs={job_id: job})
+    fake_db = _FakeAsyncSession(jobs={job_id: job}, workspaces={ws_id: workspace})
     enqueued: list[str] = []
 
     async def _fake_enqueue(jid: str) -> None:
@@ -133,12 +143,16 @@ async def test_webhook_sme_unlock_and_idempotent_replay(monkeypatch: pytest.Monk
         yield fake_db
 
     event_payload = {
-        "id": "evt_test_sme_1",
+        "id": "evt_test_pme_1",
         "type": "checkout.session.completed",
         "data": {
             "object": {
                 "payment_status": "paid",
-                "metadata": {"plan": "SME_UNLOCK", "job_id": str(job_id)},
+                "metadata": {
+                    "plan": "PME_PASS",
+                    "workspace_id": str(ws_id),
+                    "job_id": str(job_id),
+                },
             }
         },
     }
@@ -156,10 +170,14 @@ async def test_webhook_sme_unlock_and_idempotent_replay(monkeypatch: pytest.Monk
             )
             assert resp1.status_code == 200
             assert resp1.json() == {"status": "ok"}
+            assert workspace.pass_tier == "PME"
+            assert workspace.expires_at == datetime(2027, 10, 31, 23, 59, 59, tzinfo=UTC)
+            assert job.workspace_id == ws_id
+            assert job.anon_session_token is None
             assert job.is_unlocked is True
             assert job.status == "RUNNING"
             assert enqueued == [str(job_id)]
-            assert "evt_test_sme_1" in fake_db.stripe_events
+            assert "evt_test_pme_1" in fake_db.stripe_events
 
             # Replay same event.id -> must be ignored without re-enqueuing
             resp2 = await client.post(
@@ -218,13 +236,41 @@ async def test_webhook_cabinet_pass_activates_workspace(monkeypatch: pytest.Monk
 
 @pytest.mark.swe("SWE-WRK-001")
 @pytest.mark.swe("SWE-SEC-002")
-async def test_checkout_cross_tenant_sme_unlock_returns_404(
+async def test_checkout_cross_tenant_pme_pass_returns_404(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Cross-tenant SME_UNLOCK checkout attempt returns 404 without calling Stripe."""
+    """Cross-tenant PME_PASS checkout with unowned job_id returns 404 without calling Stripe."""
     monkeypatch.setattr(settings, "stripe_secret_key", "sk_test_123")
-    monkeypatch.setattr(settings, "stripe_price_sme_unlock", "price_sme_123")
+    monkeypatch.setattr(settings, "stripe_price_pme_pass", "price_pme_123")
 
+    ws = Workspace(id=uuid.uuid4(), name="PME", pass_tier="NONE", expires_at=None)
+    auth = AuthContext(
+        user=User(id=uuid.uuid4(), workspace_id=ws.id, email="pme@exemple.fr"),
+        workspace=ws,
+    )
+    fake_db = _FakeAsyncSession()
+
+    async def _override_db() -> Any:
+        yield fake_db
+
+    app.dependency_overrides[get_db] = _override_db
+    app.dependency_overrides[get_optional_auth] = lambda: auth
+    try:
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+            client.cookies.set(ANON_COOKIE_NAME, create_signed_anon_token())
+            resp = await client.post(
+                "/api/v1/billing/checkout",
+                json={"plan": "PME_PASS", "job_id": str(uuid.uuid4())},
+            )
+            assert resp.status_code == 404
+    finally:
+        app.dependency_overrides.clear()
+
+
+@pytest.mark.swe("SWE-WRK-001")
+async def test_checkout_pme_pass_requires_auth_401() -> None:
+    """Unauthenticated PME_PASS checkout returns 401."""
     fake_db = _FakeAsyncSession()
 
     async def _override_db() -> Any:
@@ -234,12 +280,11 @@ async def test_checkout_cross_tenant_sme_unlock_returns_404(
     try:
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
-            client.cookies.set(ANON_COOKIE_NAME, create_signed_anon_token())
             resp = await client.post(
                 "/api/v1/billing/checkout",
-                json={"plan": "SME_UNLOCK", "job_id": str(uuid.uuid4())},
+                json={"plan": "PME_PASS", "job_id": None},
             )
-            assert resp.status_code == 404
+            assert resp.status_code == 401
     finally:
         app.dependency_overrides.clear()
 

@@ -1,13 +1,20 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, Eye, FileText, Loader2, Lock, UploadCloud } from "lucide-react";
+import { AlertCircle, Eye, FileText, Loader2, Lock, Sparkles, UploadCloud } from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { ApiError, createCheckoutSession, uploadPdfAuditJob } from "@/lib/api";
+import {
+  ApiError,
+  type AuthMeResponse,
+  type BillingPlan,
+  createCheckoutSession,
+  getAuthMe,
+  uploadPdfAuditJob,
+} from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 const MAX_PDF_BYTES = 10 * 1024 * 1024;
@@ -30,16 +37,31 @@ export function PdfDropzone() {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
-  const [isCheckingOut, setIsCheckingOut] = useState(false);
+  const [checkingOutPlan, setCheckingOutPlan] = useState<BillingPlan | null>(null);
+  const [workspaceAuth, setWorkspaceAuth] = useState<AuthMeResponse["workspace"] | null>(null);
   const [selectedName, setSelectedName] = useState<string | null>(null);
   const [error, setError] = useState<{ status?: number; message: string } | null>(null);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
 
-  async function handleCabinetCheckout() {
+  useEffect(() => {
+    let active = true;
+    getAuthMe()
+      .then((me) => {
+        if (active) setWorkspaceAuth(me.workspace);
+      })
+      .catch(() => {
+        // Unauthenticated visitors simply see the free-tier state.
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function handleCheckout(plan: BillingPlan) {
     setCheckoutError(null);
-    setIsCheckingOut(true);
+    setCheckingOutPlan(plan);
     try {
-      const { checkout_url } = await createCheckoutSession("CABINET_PASS");
+      const { checkout_url } = await createCheckoutSession(plan);
       window.location.href = checkout_url;
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
@@ -51,7 +73,7 @@ export function PdfDropzone() {
           ? err.message
           : "Impossible d'initialiser le paiement Stripe. Veuillez réessayer."
       );
-      setIsCheckingOut(false);
+      setCheckingOutPlan(null);
     }
   }
 
@@ -83,6 +105,26 @@ export function PdfDropzone() {
 
   return (
     <div className="space-y-4">
+      {workspaceAuth?.is_pme_active && workspaceAuth.pdf_audits_limit !== null && (
+        <div className="flex justify-center">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-3.5 py-1 text-xs font-semibold text-blue-800">
+            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+            Pass PME actif :{" "}
+            {Math.max(0, workspaceAuth.pdf_audits_limit - workspaceAuth.pdf_audits_used)} /{" "}
+            {workspaceAuth.pdf_audits_limit} audits PDF restants
+          </span>
+        </div>
+      )}
+
+      {workspaceAuth?.is_cabinet_active && (
+        <div className="flex justify-center">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1 text-xs font-semibold text-emerald-800">
+            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+            Pack Cabinet actif · Audits PDF illimités en marque blanche
+          </span>
+        </div>
+      )}
+
       <div
         onClick={() => !isUploading && inputRef.current?.click()}
         onDragOver={(e) => {
@@ -182,18 +224,38 @@ export function PdfDropzone() {
       {error && error.status === 402 && (
         <Alert>
           <Lock className="h-4 w-4" aria-hidden="true" />
-          <AlertTitle>Audit gratuit déjà utilisé</AlertTitle>
+          <AlertTitle>
+            {workspaceAuth?.is_pme_active
+              ? "Quota de 10 audits Pass PME atteint"
+              : "Audit gratuit déjà utilisé"}
+          </AlertTitle>
           <AlertDescription className="space-y-3">
             <p>{error.message}</p>
             <div className="flex flex-wrap items-center gap-2">
+              {!workspaceAuth?.is_pme_active && (
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  disabled={checkingOutPlan !== null}
+                  onClick={() => void handleCheckout("PME_PASS")}
+                >
+                  {checkingOutPlan === "PME_PASS" && (
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  )}
+                  Activer le Pass PME — 49 € HT
+                </Button>
+              )}
               <Button
                 type="button"
-                variant="primary"
+                variant={workspaceAuth?.is_pme_active ? "primary" : "outline"}
                 size="sm"
-                disabled={isCheckingOut}
-                onClick={() => void handleCabinetCheckout()}
+                disabled={checkingOutPlan !== null}
+                onClick={() => void handleCheckout("CABINET_PASS")}
               >
-                {isCheckingOut && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                {checkingOutPlan === "CABINET_PASS" && (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                )}
                 Activer le Pack Cabinet — 299 € HT
               </Button>
               <Button asChild variant="outline" size="sm">

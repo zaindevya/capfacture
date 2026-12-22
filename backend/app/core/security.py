@@ -184,6 +184,15 @@ class AuthContext:
     workspace: Workspace
 
     @property
+    def is_pme_active(self) -> bool:
+        """Return True when the workspace has an active non-expired Pass PME."""
+        if self.workspace.pass_tier != "PME":
+            return False
+        if self.workspace.expires_at is None:
+            return False
+        return self.workspace.expires_at > datetime.now(UTC)
+
+    @property
     def is_cabinet_active(self) -> bool:
         """Return True when the workspace has an active non-expired Cabinet Pack."""
         if self.workspace.pass_tier != "CABINET":
@@ -191,6 +200,11 @@ class AuthContext:
         if self.workspace.expires_at is None:
             return False
         return self.workspace.expires_at > datetime.now(UTC)
+
+    @property
+    def has_paid_pass(self) -> bool:
+        """Return True when the workspace has an active Pass PME or Pack Cabinet."""
+        return self.is_pme_active or self.is_cabinet_active
 
 
 async def get_optional_auth(

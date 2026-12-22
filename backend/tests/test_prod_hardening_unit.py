@@ -39,24 +39,31 @@ class _Result:
     def scalar_one_or_none(self) -> Any:
         return self._item
 
+    def scalar_one(self) -> Any:
+        return self._item
+
 
 class _FakeDb:
-    """Minimal async session: records adds, answers the free-quota probe from ``quota_used``."""
+    """Minimal async session: records adds, answers the quota count from ``used_count``."""
 
-    def __init__(self, *, quota_used: bool = False) -> None:
-        self.quota_used = quota_used
+    def __init__(self, *, quota_used: bool = False, used_count: int | None = None) -> None:
+        self.used_count = (1 if quota_used else 0) if used_count is None else used_count
         self.quota_probes = 0
         self.added: list[Any] = []
         self.commits = 0
 
     async def execute(self, stmt: Any) -> _Result:
         self.quota_probes += 1
-        return _Result(uuid.uuid4() if self.quota_used else None)
+        return _Result(self.used_count)
 
     def add(self, instance: Any) -> None:
         if getattr(instance, "id", None) is None and hasattr(instance, "id"):
             instance.id = uuid.uuid4()
         self.added.append(instance)
+
+    def add_all(self, instances: list[Any]) -> None:
+        for instance in instances:
+            self.add(instance)
 
     async def flush(self) -> None:
         return None
@@ -86,12 +93,15 @@ def _pdf_bytes() -> bytes:
     return data
 
 
-def _auth(*, cabinet: bool) -> AuthContext:
+def _auth(*, cabinet: bool = False, tier: str | None = None) -> AuthContext:
+    resolved_tier = tier if tier is not None else ("CABINET" if cabinet else "NONE")
     workspace = Workspace(
         id=uuid.uuid4(),
-        name="Cabinet Test",
-        pass_tier="CABINET" if cabinet else "NONE",
-        expires_at=datetime.now(UTC) + timedelta(days=90) if cabinet else None,
+        name="Workspace Test",
+        pass_tier=resolved_tier,
+        expires_at=(
+            datetime.now(UTC) + timedelta(days=90) if resolved_tier in ("PME", "CABINET") else None
+        ),
     )
     user = User(id=uuid.uuid4(), workspace_id=workspace.id, email="expert@cabinet.fr")
     return AuthContext(user=user, workspace=workspace)
@@ -477,6 +487,7 @@ async def test_csv_and_facturx_upload_rate_limits_return_429(
 ) -> None:
     """POST /jobs/csv and POST /facturx/* enforce per-IP rate limits with French 429."""
     monkeypatch.setattr(settings, "rate_limit_enabled", True)
+    monkeypatch.setattr(settings, "rate_limit_free_csv_per_ip", 1)
     monkeypatch.setattr(settings, "rate_limit_upload_per_ip", 1)
 
     db = _FakeDb()
@@ -590,3 +601,115 @@ async def test_ensure_procrastinate_schema_is_idempotent(
     assert await worker_app_module.ensure_procrastinate_schema() is True
     assert await worker_app_module.ensure_procrastinate_schema() is False
     assert state["applied"] == 1
+
+
+# ---------------------------------------------------------------------------
+# 3-Tier Pricing Quotas: Gratuit TPE (<= 100 rows), Pass PME (10 PDFs), Cabinet
+# ---------------------------------------------------------------------------
+
+
+def _csv_bytes(row_count: int) -> bytes:
+    lines = ["raison_sociale;siren"]
+    for i in range(row_count):
+        lines.append(f"ENTREPRISE {i};732829320")
+    return ("\n".join(lines) + "\n").encode("utf-8")
+
+
+@pytest.mark.swe("SWE-WRK-001")
+@pytest.mark.parametrize(
+    ("row_count", "tier", "expected_unlocked"),
+    [
+        (100, None, True),
+        (101, None, False),
+        (101, "PME", True),
+        (101, "CABINET", True),
+    ],
+)
+async def test_csv_upload_auto_unlock_by_row_count_and_tier(
+    row_count: int,
+    tier: str | None,
+    expected_unlocked: bool,
+) -> None:
+    """<= 100 rows auto-unlocks for free; > 100 rows requires active PME or CABINET."""
+    db = _FakeDb()
+    enqueued: list[str] = []
+
+    async def _override_db() -> AsyncIterator[Any]:
+        yield db
+
+    async def _fake_enqueue(job_id: str) -> None:
+        enqueued.append(job_id)
+
+    app.dependency_overrides[get_db] = _override_db
+    app.dependency_overrides[jobs_module.get_s3_client] = lambda: _FakeS3()
+    app.dependency_overrides[jobs_module.get_enqueue_fn] = lambda: _fake_enqueue
+    app.dependency_overrides[get_optional_auth] = lambda: _auth(tier=tier) if tier else None
+    try:
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+            resp = await client.post(
+                "/api/v1/jobs/csv",
+                files={"file": ("clients.csv", _csv_bytes(row_count), "text/csv")},
+            )
+        assert resp.status_code == 202
+        jobs = [o for o in db.added if isinstance(o, Job)]
+        assert len(jobs) == 1
+        assert jobs[0].is_unlocked is expected_unlocked
+        assert len(enqueued) == 1
+    finally:
+        app.dependency_overrides.clear()
+
+
+@pytest.mark.swe("SWE-WRK-001")
+async def test_pme_pdf_audit_allowed_up_to_10_and_blocked_on_11th(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Active PME workspace can run 10 PDF audits and gets 402 on the 11th."""
+    db_ok = _FakeDb(used_count=9)
+    enqueued = _install_audit_overrides(monkeypatch, db_ok, _auth(tier="PME"))
+    try:
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+            resp_ok = await _post_pdf(client)
+        assert resp_ok.status_code == 202
+        assert len(enqueued) == 1
+    finally:
+        app.dependency_overrides.clear()
+
+    db_full = _FakeDb(used_count=10)
+    enqueued_full = _install_audit_overrides(monkeypatch, db_full, _auth(tier="PME"))
+    try:
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+            resp_blocked = await _post_pdf(client)
+        assert resp_blocked.status_code == 402
+        assert "10 audits PDF" in resp_blocked.json()["detail"]
+        assert enqueued_full == []
+    finally:
+        app.dependency_overrides.clear()
+
+
+@pytest.mark.swe("SWE-WRK-002")
+async def test_pme_workspace_blocked_from_cabinet_only_endpoints() -> None:
+    """Active PME workspace receives 403 on Cabinet-only folder & branding endpoints."""
+    db = _FakeDb()
+
+    async def _override_db() -> AsyncIterator[Any]:
+        yield db
+
+    app.dependency_overrides[get_db] = _override_db
+    app.dependency_overrides[get_optional_auth] = lambda: _auth(tier="PME")
+    try:
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+            r_list = await client.get("/api/v1/folders")
+            r_create = await client.post("/api/v1/folders", json={"company_name": "Client SAS"})
+            r_brand = await client.post(
+                "/api/v1/workspace/branding",
+                files={"file": ("logo.png", b"\x89PNG\r\n\x1a\nfake", "image/png")},
+            )
+        assert r_list.status_code == 403
+        assert r_create.status_code == 403
+        assert r_brand.status_code == 403
+    finally:
+        app.dependency_overrides.clear()

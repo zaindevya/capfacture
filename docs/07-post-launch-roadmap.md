@@ -10,7 +10,7 @@
 - **Cabinet Pilot Program**: Run closed UAT with 3–5 partner *cabinets d'expertise comptable* on anonymized client portfolios.
 
 ## Q2 2027 — Commercial Launch (June 2027, T-90 Days)
-- **Public Launch**: Open Stripe live payments (€79 excl. VAT per file / €299 excl. VAT Cabinet Pack).
+- **Public Launch**: Open Stripe live payments (€49 excl. VAT Pass PME / €299 excl. VAT Cabinet Pack).
 - **DINUM Telemetry**: Monitor `sirene_cache` hit ratio and HTTP `429` frequency under real traffic.
 
 ## Phase 2 (Post-Launch Scale)

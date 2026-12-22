@@ -18,4 +18,4 @@
 - **Zero PII in Logs**: Never log customer names, SIRENs, SIRETs, addresses, or file payloads. Log `job_id`, row counts, and timings only.
 - **Strict Tenant Isolation**: Every DB query on `jobs`, `clean_rows`, `audit_reports`, and `client_folders` MUST filter by `workspace_id` or HMAC-signed `anon_session_token`, returning HTTP `404` on cross-tenant access.
 - **French Localization (`fr-FR`)**: All user-facing UI strings, validation messages, PDF reports, and HTTP `4xx`/`5xx` `detail` payloads MUST be written in clear professional French.
-- **DINUM & Chorus Pro**: Always send a descriptive `User-Agent` header to DINUM; cap unpaid anonymous jobs (`is_unlocked = FALSE`) to the first 15 DINUM rows (`PARTIAL_FREE`); cap Chorus Pro `.txt` exports to **both** `<= 5,000` SIRENs and `<= 900 KB` per file.
+- **DINUM & Chorus Pro**: Always send a descriptive `User-Agent` header to DINUM; cap unpaid anonymous/FREE jobs (`is_unlocked = FALSE`) with `> 100` rows to the first 100 DINUM rows (`PARTIAL_FREE`); cap Chorus Pro `.txt` exports to **both** `<= 5,000` SIRENs and `<= 900 KB` per file.

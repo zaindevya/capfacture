@@ -64,7 +64,7 @@ export default function VerifyMagicLinkPage() {
     <div className="mx-auto max-w-md px-4 py-12 sm:px-6">
       <Card>
         <CardHeader>
-          <CardTitle className="text-lg">Connexion à l&apos;Espace Cabinet</CardTitle>
+          <CardTitle className="text-lg">Connexion — Pass PME &amp; Espace Cabinet</CardTitle>
         </CardHeader>
         <CardContent>
           <Suspense

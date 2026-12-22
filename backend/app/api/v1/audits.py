@@ -76,28 +76,24 @@ async def _lock_tenant_for_free_quota(
         await db.execute(select(func.pg_advisory_xact_lock(func.hashtext(anon_token))))
 
 
-async def _free_audit_already_used(
+async def _count_live_pdf_audits(
     db: AsyncSession,
     *,
     workspace_id: uuid.UUID | None,
     anon_token: str | None,
-) -> bool:
-    """Return True when the tenant already holds a live (non-failed) PDF audit job."""
+) -> int:
+    """Count live (non-failed, unexpired) PDF audit jobs held by the tenant."""
     if workspace_id is not None:
         tenant_filter = Job.workspace_id == workspace_id
     else:
         tenant_filter = and_(Job.workspace_id.is_(None), Job.anon_session_token == anon_token)
-    stmt = (
-        select(Job.id)
-        .where(
-            tenant_filter,
-            Job.job_type == "PDF_AUDIT",
-            Job.status.in_(("PENDING", "RUNNING", "COMPLETED")),
-            Job.expires_at > datetime.now(UTC),
-        )
-        .limit(1)
+    stmt = select(func.count(Job.id)).where(
+        tenant_filter,
+        Job.job_type == "PDF_AUDIT",
+        Job.status.in_(("PENDING", "RUNNING", "COMPLETED")),
+        Job.expires_at > datetime.now(UTC),
     )
-    return (await db.execute(stmt)).scalar_one_or_none() is not None
+    return int((await db.execute(stmt)).scalar_one() or 0)
 
 
 @router.post("/pdf-audit", status_code=202)
@@ -132,8 +128,14 @@ async def upload_pdf_audit_job(
         workspace_id = auth.workspace.id
         anon_token = None
         is_new_token = False
-        is_unlocked = auth.is_cabinet_active
-        check_free_quota = not is_unlocked
+        is_unlocked = auth.has_paid_pass
+        if auth.is_cabinet_active:
+            audit_limit: int | None = None
+        elif auth.is_pme_active:
+            audit_limit = settings.pme_pdf_audit_limit
+        else:
+            audit_limit = 1
+        check_quota = audit_limit is not None
     else:
         workspace_id = None
         anon_token = get_valid_anon_token_from_request(request)
@@ -141,7 +143,8 @@ async def upload_pdf_audit_job(
         if anon_token is None:
             anon_token = create_signed_anon_token()
         is_unlocked = False
-        check_free_quota = not is_new_token
+        audit_limit = 1
+        check_quota = not is_new_token
 
     if not is_unlocked:
         # Cookie-less / multi-account bypasses of the free quota are bounded per IP.
@@ -158,14 +161,25 @@ async def upload_pdf_audit_job(
     except PdfValidationError as exc:
         raise HTTPException(status_code=exc.http_status, detail=exc.message) from exc
 
-    if check_free_quota:
+    if check_quota and audit_limit is not None:
         await _lock_tenant_for_free_quota(db, workspace_id=workspace_id, anon_token=anon_token)
-        if await _free_audit_already_used(db, workspace_id=workspace_id, anon_token=anon_token):
+        used = await _count_live_pdf_audits(db, workspace_id=workspace_id, anon_token=anon_token)
+        if used >= audit_limit:
+            if auth is not None and auth.is_pme_active:
+                raise HTTPException(
+                    status_code=402,
+                    detail=(
+                        "Vous avez atteint la limite de 10 audits PDF inclus dans votre Pass PME. "
+                        "Passez au Pack Cabinet (299 € HT) pour des audits illimités "
+                        "en marque blanche."
+                    ),
+                )
             raise HTTPException(
                 status_code=402,
                 detail=(
                     "Votre audit PDF gratuit a déjà été utilisé. "
-                    "Activez un Pack Cabinet pour auditer d'autres factures."
+                    "Activez le Pass PME (10 audits inclus, 49 € HT) ou le Pack Cabinet "
+                    "(audits illimités, 299 € HT)."
                 ),
             )
 

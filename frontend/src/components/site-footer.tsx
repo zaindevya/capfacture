@@ -98,7 +98,7 @@ export function SiteFooter() {
         </div>
 
         <div className="mt-8 flex flex-col items-center justify-between gap-3 border-t border-slate-100 pt-6 text-xs text-slate-500 sm:flex-row">
-          <p>© 2026 CapFacture · Tous droits réservés</p>
+          <p>© {new Date().getFullYear()} CapFacture · Tous droits réservés</p>
           <p className="inline-flex items-center gap-1.5 font-medium text-slate-600">
             <Lock className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
             Hébergement UE · Purge automatique des fichiers sous 24h

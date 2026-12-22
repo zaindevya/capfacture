@@ -26,7 +26,7 @@ export default function HomePage() {
         <div className="mx-auto max-w-5xl">
           <div className="mx-auto max-w-3xl text-center">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-3.5 py-1 text-xs font-semibold text-blue-800">
-              Réforme e-invoicing 2026–2027 · Aperçu gratuit sans compte
+              Réforme e-invoicing 2026–2027 · Gratuit jusqu&apos;à 100 clients · Sans compte
             </span>
             <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-5xl sm:leading-[1.12]">
               Fiabilisez votre base clients avant la facturation électronique.

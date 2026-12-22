@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { AlertCircle, Loader2, Lock, Sparkles } from "lucide-react";
+import Link from "next/link";
+import { AlertCircle, Building2, Loader2, Lock, Sparkles } from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { ApiError, createCheckoutSession } from "@/lib/api";
+import { ApiError, type BillingPlan, createCheckoutSession } from "@/lib/api";
 
 interface LockedBannerProps {
   jobId: string;
@@ -14,22 +15,26 @@ interface LockedBannerProps {
 }
 
 export function LockedBanner({ jobId, remainingRows }: LockedBannerProps) {
-  const [loading, setLoading] = useState(false);
+  const [loadingPlan, setLoadingPlan] = useState<BillingPlan | null>(null);
+  const [needsAuth, setNeedsAuth] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function handleUnlock() {
+  async function handleUnlock(plan: BillingPlan) {
     setError(null);
-    setLoading(true);
+    setNeedsAuth(false);
+    setLoadingPlan(plan);
     try {
-      const { checkout_url } = await createCheckoutSession("SME_UNLOCK", jobId);
+      const { checkout_url } = await createCheckoutSession(plan, jobId);
       window.location.href = checkout_url;
     } catch (err) {
-      if (err instanceof ApiError) {
+      if (err instanceof ApiError && err.status === 401) {
+        setNeedsAuth(true);
+      } else if (err instanceof ApiError) {
         setError(err.message);
       } else {
         setError("Impossible de joindre le service de paiement. Veuillez réessayer.");
       }
-      setLoading(false);
+      setLoadingPlan(null);
     }
   }
 
@@ -48,7 +53,7 @@ export function LockedBanner({ jobId, remainingRows }: LockedBannerProps) {
 
       <Card className="mt-4 border-blue-200 bg-gradient-to-br from-blue-50 via-white to-slate-50 shadow-sm">
         <CardContent className="space-y-4 p-6">
-          <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+          <div className="flex flex-col items-start justify-between gap-4 lg:flex-row lg:items-center">
             <div className="space-y-1.5">
               <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-blue-800">
                 <Lock className="h-3.5 w-3.5" aria-hidden="true" />
@@ -57,29 +62,62 @@ export function LockedBanner({ jobId, remainingRows }: LockedBannerProps) {
                   : "Export complet verrouillé"}
               </div>
               <h3 className="text-lg font-bold text-slate-900">
-                Débloquer le fichier complet et le lot Annuaire PPF — 79 € HT (paiement unique)
+                Débloquer ce fichier et vos prochains imports — Pass PME 49 € HT (fichiers illimités)
               </h3>
               <p className="text-sm text-slate-600">
-                Inclut l&apos;enrichissement SIRENE de toutes les lignes, l&apos;export CSV/Excel
-                nettoyé et le lot ZIP conforme Chorus Pro (≤ 5 000 SIREN / ≤ 900 Ko).
+                Paiement unique valable jusqu&apos;au 31/10/2027 : fichiers clients illimités,
+                export CSV/Excel nettoyé, lots ZIP Chorus Pro (≤ 5 000 SIREN / ≤ 900 Ko) et
+                10 audits de factures PDF.
               </p>
             </div>
 
-            <Button
-              variant="primary"
-              size="lg"
-              className="shrink-0"
-              disabled={loading}
-              onClick={() => void handleUnlock()}
-            >
-              {loading ? (
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              ) : (
-                <Sparkles className="h-4 w-4" aria-hidden="true" />
-              )}
-              {loading ? "Redirection vers Stripe…" : "Débloquer pour 79 € HT"}
-            </Button>
+            <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
+              <Button
+                variant="primary"
+                size="lg"
+                disabled={loadingPlan !== null}
+                onClick={() => void handleUnlock("PME_PASS")}
+              >
+                {loadingPlan === "PME_PASS" ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Sparkles className="h-4 w-4" aria-hidden="true" />
+                )}
+                {loadingPlan === "PME_PASS"
+                  ? "Redirection vers Stripe…"
+                  : "Pass PME — 49 € HT"}
+              </Button>
+              <Button
+                variant="outline"
+                size="lg"
+                disabled={loadingPlan !== null}
+                onClick={() => void handleUnlock("CABINET_PASS")}
+              >
+                {loadingPlan === "CABINET_PASS" ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Building2 className="h-4 w-4" aria-hidden="true" />
+                )}
+                Pack Cabinet — 299 € HT
+              </Button>
+            </div>
           </div>
+
+          {needsAuth && (
+            <Alert>
+              <Lock className="h-4 w-4" aria-hidden="true" />
+              <AlertTitle>Connexion rapide requise avant le paiement</AlertTitle>
+              <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+                <span>
+                  Pour rattacher votre Pass à votre entreprise et retrouver vos prochains imports,
+                  connectez-vous en 1 clic par lien magique (sans mot de passe).
+                </span>
+                <Button asChild variant="primary" size="sm">
+                  <Link href="/connexion">Me connecter par e-mail</Link>
+                </Button>
+              </AlertDescription>
+            </Alert>
+          )}
 
           {error && (
             <Alert variant="destructive">

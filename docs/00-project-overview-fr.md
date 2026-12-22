@@ -56,8 +56,8 @@ CapFacture intervient en amont de l'échéance légale. L'outil permet aux dirig
 ### Dirigeants et DAF de TPE / PME
 *Entreprises de 1 à 50 salariés facturant sous Word, Excel ou logiciel ancien.*
 - **Accès sans friction :** Import d'un fichier clients ou d'un spécimen PDF sans création de compte préalable, ou test immédiat sans aucune exposition de données réelles grâce au fichier exemple intégré, à l'aperçu interactif et à l'exemple d'audit PDF.
-- **Aperçu gratuit immédiat :** Diagnostic gratuit sur les **15 premières lignes** du fichier clients et **1 audit PDF complet**.
-- **Déblocage à l'acte :** Paiement unique (**79 € HT** par fichier) pour télécharger l'intégralité du fichier nettoyé, les lots Annuaire PPF et le rapport complet.
+- **Gratuit TPE (jusqu'à 100 clients) :** Nettoyage complet, enrichissement SIRENE, export CSV/Excel et lots Annuaire Chorus Pro gratuits jusqu'à **100 clients**, plus **1 audit PDF complet** et les outils Factur-X 1.10 — sans compte.
+- **Pass PME (49 € HT, paiement unique jusqu'au 31/10/2027) :** **Fichiers clients illimités** (jusqu'à 25 Mo, ré-imports inclus), exports Annuaire PPF illimités et **10 audits de factures PDF** pour une entreprise (sans abonnement).
 
 ### Cabinets d'Expertise Comptable
 *Gestionnaires de 30 à 300 dossiers TPE/PME avant l'échéance de septembre 2027.*

@@ -17,7 +17,7 @@
    - Enable Vertex AI API; create a service account with `roles/aiplatform.user`.
    - Download the JSON key to `./secrets/gcp-sa.json` on the VPS (`chmod 600 ./secrets/gcp-sa.json`).
 5. **Stripe Live**:
-   - Create two one-time products/prices: **79 € HT** (`STRIPE_PRICE_SME_UNLOCK`) and **299 € HT** (`STRIPE_PRICE_CABINET_PASS`).
+   - Create two one-time products/prices: **49 € HT** (`STRIPE_PRICE_PME_PASS`) and **299 € HT** (`STRIPE_PRICE_CABINET_PASS`).
    - Enable **Stripe Tax / B2B VAT** automatic calculation.
    - Register webhook endpoint `https://app.capfacture.fr/api/v1/webhooks/stripe` listening to `checkout.session.completed` and `checkout.session.async_payment_succeeded`.
 6. **Brevo (EU)**: Verify sender domain (`no-reply@capfacture.fr`) with SPF, DKIM, and DMARC.

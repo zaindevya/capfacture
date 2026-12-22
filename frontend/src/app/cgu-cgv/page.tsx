@@ -36,14 +36,19 @@ export default function CguCgvPage() {
         <h2 className="text-lg font-semibold text-slate-900">2. Tarifs et paiement unique</h2>
         <ul className="list-disc space-y-1.5 pl-5">
           <li>
-            <strong>Déblocage Fichier TPE/PME :</strong> 79 € HT par fichier (paiement unique
-            donnant accès à l&apos;enrichissement complet et aux exports pendant la durée de
-            conservation de 24h du fichier).
+            <strong>Gratuit TPE :</strong> 0 € sans compte jusqu&apos;à 100 clients par fichier
+            (nettoyage complet, export CSV/Excel et Chorus Pro), 1 audit PDF et validation/génération
+            Factur-X 1.10.
+          </li>
+          <li>
+            <strong>Pass PME :</strong> 49 € HT (paiement unique sans reconduction tacite,
+            valable jusqu&apos;au 31 octobre 2027 pour une entreprise, incluant fichiers clients
+            illimités et 10 audits PDF).
           </li>
           <li>
             <strong>Pack Cabinet :</strong> 299 € HT (paiement unique sans reconduction tacite,
             valable jusqu&apos;au 31 octobre 2027, incluant dossiers clients illimités et audits PDF
-            en marque blanche).
+            illimités en marque blanche).
           </li>
         </ul>
         <p>

@@ -132,10 +132,10 @@ export function getJobStatusLabel(status: JobStatus, totalRows?: number): string
     case "RUNNING":
       return "Vérification SIRENE & TVA en cours…";
     case "PARTIAL_FREE":
-      if (typeof totalRows === "number" && totalRows <= 15) {
+      if (typeof totalRows === "number" && totalRows <= 100) {
         return `Analyse terminée (${totalRows} ligne${totalRows > 1 ? "s" : ""})`;
       }
-      return "Aperçu gratuit prêt (15 premières lignes enrichies)";
+      return "Aperçu gratuit prêt (100 premières lignes enrichies)";
     case "COMPLETED":
       if (typeof totalRows === "number") {
         return `Analyse complète terminée (${totalRows.toLocaleString("fr-FR")} ligne${totalRows > 1 ? "s" : ""})`;
