@@ -50,6 +50,22 @@ const ROWS: MatrixRow[] = [
     manualAudit: { kind: "yes", label: "Oui" },
   },
   {
+    criterion: "Export prêt pour votre PA (Pennylane, Tiime, Sage/Cegid)",
+    tiersCheck: { kind: "yes", label: "Multi-outils" },
+    excel: { kind: "no", label: "À la main" },
+    facturxOnly: { kind: "no", label: "Non" },
+    paEditors: { kind: "partial", label: "Leur format" },
+    manualAudit: { kind: "no", label: "Rarement" },
+  },
+  {
+    criterion: "Prix fixe, jamais facturé à la ligne",
+    tiersCheck: { kind: "yes", label: "49 € / 299 € HT" },
+    excel: { kind: "partial", label: "Temps passé" },
+    facturxOnly: { kind: "yes", label: "Souvent gratuit" },
+    paEditors: { kind: "no", label: "Abonnement" },
+    manualAudit: { kind: "no", label: "Sur devis" },
+  },
+  {
     criterion: "Zéro verrouillage fournisseur (Hors PA)",
     tiersCheck: { kind: "yes", label: "Indépendant" },
     excel: { kind: "yes", label: "Oui" },

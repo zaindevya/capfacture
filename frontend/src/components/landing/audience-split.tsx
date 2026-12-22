@@ -48,6 +48,10 @@ export function AudienceSplit() {
                 <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
                 <span>Validation et génération de spécimens Factur-X 1.10 incluses</span>
               </li>
+              <li className="flex items-start gap-2">
+                <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
+                <span>Prix fixe, jamais facturé à la ligne</span>
+              </li>
             </ul>
           </div>
 
@@ -98,6 +102,20 @@ export function AudienceSplit() {
               <li className="flex items-start gap-2">
                 <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
                 <span>Exports Annuaire PPF Chorus Pro illimités pour vos équipes</span>
+              </li>
+              <li className="flex items-start gap-2">
+                <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
+                <span>
+                  <strong className="text-white">Export prêt pour votre PA</strong> : formats Pennylane,
+                  Tiime et Sage/Cegid, sans connexion à une PA
+                </span>
+              </li>
+              <li className="flex items-start gap-2">
+                <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
+                <span>
+                  <strong className="text-white">Prix fixe, jamais facturé à la ligne</strong>, quel que
+                  soit le nombre de clients
+                </span>
               </li>
             </ul>
           </div>

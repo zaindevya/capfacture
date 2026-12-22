@@ -114,6 +114,16 @@ This Software Requirements Specification (SRS) derives atomic, testable, SMART s
   - *Given* `120,000` unique valid SIRENs, *When* exported, *Then* the generator produces `24` `.txt` files, each `<= 5,000` lines and `<= 900 KB`, with zero duplicates.
   - *Given* a job with `0` valid SIRENs, *When* export is requested, *Then* the API returns HTTP `422` with a French explanation.
 
+- **ID**: `SWE-EXP-001`
+- **Parent SYS-ID(s)**: `SYS-FUNC-015`
+- **Priority**: `SHOULD`
+- **Statement**: `GET /api/v1/jobs/{job_id}/export` shall accept an optional `preset` query parameter (`standard` default, `pennylane`, `tiime`, `sage_cegid`) that reshapes the cleaned csv/xlsx columns locally, neutralizes spreadsheet-formula triggers, keeps SIREN/SIRET as text (leading zeros preserved) and never transmits data to any PA or third party.
+- **Verification Method**: `Unit Test`
+- **Acceptance Criteria (Given / When / Then)**:
+  - *Given* a cleaned job, *When* `preset=sage_cegid` CSV is requested, *Then* the file is UTF-8 BOM, `;`-delimited with Raison sociale, SIREN, SIRET, TVA intracommunautaire, Code postal, Ville and Statut PA columns.
+  - *Given* a SIREN `012345678` or a name starting with `=`, *When* exported with any preset, *Then* the leading zero is kept and the formula is neutralized.
+  - *Given* an unknown `preset`, *When* requested, *Then* the API returns HTTP `400` with a French message.
+
 - **ID**: `SWE-ANN-002`
 - **Parent SYS-ID(s)**: `SYS-FUNC-007`
 - **Priority**: `MUST`
@@ -275,6 +285,7 @@ This Software Requirements Specification (SRS) derives atomic, testable, SMART s
 | `SYS-FUNC-005` | `MUST` | `SWE-CLN-005` | Unit Test | `v1.0-RD` |
 | `SYS-FUNC-006` | `MUST` | `SWE-ANN-001` | Unit Test | `v1.0-RD` |
 | `SYS-FUNC-007` | `MUST` | `SWE-ANN-002` | Integration Test | `v1.0-RD` |
+| `SYS-FUNC-015` | `SHOULD` | `SWE-EXP-001` | Unit Test | `v1.0-RD` |
 | `SYS-FUNC-008` | `MUST` | `SWE-AUD-001` | Integration Test | `v1.0-RD` |
 | `SYS-FUNC-009` | `MUST` | `SWE-AUD-002` | Unit Test | `v1.0-RD` |
 | `SYS-FUNC-010` | `SHOULD` | `SWE-FTX-001` | Integration Test | `v1.0-RD` |

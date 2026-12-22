@@ -29,6 +29,24 @@ export default function TarifsPage() {
         </p>
       </div>
 
+      <div className="mx-auto mt-8 grid max-w-3xl gap-3 sm:grid-cols-2">
+        <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-4 text-sm text-slate-800">
+          <p className="font-semibold text-blue-900">
+            Export prêt pour votre PA (Pennylane, Tiime, Sage/Cegid)
+          </p>
+          <p className="mt-1 text-xs text-slate-600">
+            Votre PA gère la facturation : nous nettoyons votre Excel sale <em>avant</em> l&apos;import,
+            pour chaque outil de vos clients. Mise en forme locale, aucune transmission.
+          </p>
+        </div>
+        <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-4 text-sm text-slate-800">
+          <p className="font-semibold text-blue-900">Prix fixe, jamais facturé à la ligne</p>
+          <p className="mt-1 text-xs text-slate-600">
+            49&nbsp;€ ou 299&nbsp;€ HT en paiement unique, sans crédits ni surcoût par ligne nettoyée.
+          </p>
+        </div>
+      </div>
+
       <div className="mt-10 grid gap-6 lg:grid-cols-3">
         {/* Gratuit TPE */}
         <Card className="flex flex-col border-slate-200 bg-white">
@@ -145,6 +163,10 @@ export default function TarifsPage() {
               <li className="flex items-start gap-2">
                 <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
                 <span>Dossiers clients isolés illimités</span>
+              </li>
+              <li className="flex items-start gap-2">
+                <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
+                <span>Exports prêts pour Pennylane, Tiime et Sage/Cegid</span>
               </li>
               <li className="flex items-start gap-2">
                 <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
