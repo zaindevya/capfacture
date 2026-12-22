@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the CapFacture English customer pitch deck (docs/pitch/CapFacture-Customer-Pitch.pptx)."""
+"""Build the TiersCheck English customer pitch deck (docs/pitch/TiersCheck-Customer-Pitch.pptx)."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from pptx.util import Inches, Pt
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PITCH_DIR = ROOT / "docs" / "pitch"
 SHOTS_DIR = PITCH_DIR / "screenshots"
-OUT_PATH = PITCH_DIR / "CapFacture-Customer-Pitch.pptx"
+OUT_PATH = PITCH_DIR / "TiersCheck-Customer-Pitch.pptx"
 
 # Brand Palette
 NAVY = RGBColor(0x0F, 0x17, 0x2A)
@@ -99,7 +99,7 @@ def add_footer(slide, page_num: int, total_pages: int = 11, dark: bool = False) 
 
     tb = slide.shapes.add_textbox(Inches(0.7), Inches(7.08), Inches(9.5), Inches(0.28))
     p = tb.text_frame.paragraphs[0]
-    p.text = "CapFacture  ·  Pre-Flight E-Invoicing Readiness (France 2026–2027)  ·  Solution Compatible (Non-PA)"
+    p.text = "TiersCheck  ·  Pre-Flight E-Invoicing Readiness (France 2026–2027)  ·  Solution Compatible (Non-PA)"
     p.font.name = FONT_MAIN
     p.font.size = Pt(9.5)
     p.font.color.rgb = SLATE_400 if dark else SLATE_600
@@ -225,7 +225,7 @@ def build_deck() -> None:
     tf = tb.text_frame
     tf.word_wrap = True
     p = tf.paragraphs[0]
-    p.text = "CapFacture"
+    p.text = "TiersCheck"
     p.font.name = FONT_MAIN
     p.font.size = Pt(46)
     p.font.bold = True
@@ -280,7 +280,7 @@ def build_deck() -> None:
     add_footer(s1, 1, dark=True)
     add_notes(
         s1,
-        "Welcome! CapFacture is an upstream pre-flight SaaS built to help French SMEs and accounting "
+        "Welcome! TiersCheck is an upstream pre-flight SaaS built to help French SMEs and accounting "
         "firms clean their client data and audit their invoice templates before the Sept 1, 2027 mandate.",
     )
 
@@ -345,19 +345,19 @@ def build_deck() -> None:
     )
 
     # ------------------------------------------------------------------
-    # Slide 3: What CapFacture Is (and Isn't)
+    # Slide 3: What TiersCheck Is (and Isn't)
     # ------------------------------------------------------------------
     s3 = prs.slides.add_slide(blank)
     set_bg(s3, SLATE_50)
     add_eyebrow(s3, "Clear Positioning")
     add_title(
         s3,
-        "What CapFacture Is — and What It Intentionally Isn't",
+        "What TiersCheck Is — and What It Intentionally Isn't",
         "An upstream Solution Compatible that prepares your data cleanly with zero lock-in to any Plateforme Agréée.",
     )
 
     rows_data = [
-        ["Dimension", "CapFacture", "Plateforme Agréée (PA)", "Portail Public (PPF)"],
+        ["Dimension", "TiersCheck", "Plateforme Agréée (PA)", "Portail Public (PPF)"],
         ["Regulatory Status", "Solution Compatible (Pre-Flight)", "DGFiP-Accredited Platform", "State Public Infrastructure"],
         ["Primary Role", "Client cleanup, PDF audit, Factur-X check", "Live emission, reception & routing", "Central Annuaire & tax hub"],
         ["Live Invoice Transmission", "No (local clean exports only)", "Yes (inter-PA & PPF routing)", "No (directory & tax data only)"],
@@ -394,7 +394,7 @@ def build_deck() -> None:
         Inches(11.933),
         Inches(0.72),
         "Zero Lock-In Guarantee",
-        "Use CapFacture today to fix your client lists and invoice templates—then connect to whichever Plateforme Agréée (PA) you choose.",
+        "Use TiersCheck today to fix your client lists and invoice templates—then connect to whichever Plateforme Agréée (PA) you choose.",
         accent=EMERALD_700,
         bg=EMERALD_50,
     )
@@ -493,10 +493,10 @@ def build_deck() -> None:
     )
 
     steps = [
-        ("Step 1", "Deduplicate SIRENs", "CapFacture extracts all verified, active 9-digit SIRENs from your cleaned file.", BLUE_700),
+        ("Step 1", "Deduplicate SIRENs", "TiersCheck extracts all verified, active 9-digit SIRENs from your cleaned file.", BLUE_700),
         ("Step 2", "Compliant .txt Chunks", "Generates UTF-8 .txt batches capped at ≤ 5,000 SIRENs & ≤ 900 KB (under Chorus Pro's 1 MB limit).", BLUE_700),
         ("Step 3", "Upload to Chorus Pro", "Drop the .txt batch on facturation.chorus-pro.gouv.fr and download the PA routing CSV.", AMBER_700),
-        ("Step 4", "Re-Import & Merge", "Upload the Chorus Pro CSV back into CapFacture to join PA routing IDs onto your client file.", EMERALD_700),
+        ("Step 4", "Re-Import & Merge", "Upload the Chorus Pro CSV back into TiersCheck to join PA routing IDs onto your client file.", EMERALD_700),
     ]
     bx = Inches(0.7)
     for num, stitle, sdesc, col in steps:
@@ -510,7 +510,7 @@ def build_deck() -> None:
         Inches(11.933),
         Inches(1.25),
         "Why This Matters for Non-PA Businesses",
-        "Direct programmatic Annuaire APIs are restricted to accredited PAs. CapFacture's dual-capped .txt batch generator + 1-click CSV joiner "
+        "Direct programmatic Annuaire APIs are restricted to accredited PAs. TiersCheck's dual-capped .txt batch generator + 1-click CSV joiner "
         "saves hours of manual spreadsheet splitting and VLOOKUPs.",
         accent=BLUE_700,
         bg=BLUE_50,
@@ -715,14 +715,14 @@ def build_deck() -> None:
     ctf_b.vertical_anchor = MSO_ANCHOR.MIDDLE
     cp_b = ctf_b.paragraphs[0]
     cp_b.alignment = PP_ALIGN.CENTER
-    cp_b.text = "Direct contact: contact@capfacture.fr   ·   Hosted in France (Paris · Scaleway)   ·   24h Auto-Purge"
+    cp_b.text = "Direct contact: contact@tierscheck.fr   ·   Hosted in France (Paris · Scaleway)   ·   24h Auto-Purge"
     cp_b.font.name = FONT_MAIN
     cp_b.font.size = Pt(13)
     cp_b.font.bold = True
     cp_b.font.color.rgb = WHITE
 
     add_footer(s11, 11, dark=True)
-    add_notes(s11, "Close with a clear 3-step call to action and show that CapFacture works cleanly on mobile too.")
+    add_notes(s11, "Close with a clear 3-step call to action and show that TiersCheck works cleanly on mobile too.")
 
     OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     prs.save(str(OUT_PATH))

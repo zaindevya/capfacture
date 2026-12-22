@@ -323,7 +323,7 @@ async def test_webhook_expired_job_is_failed_and_alerts(
     async def _enqueue(job_id: str) -> None:
         enqueued.append(job_id)
 
-    with caplog.at_level(logging.CRITICAL, logger="capfacture"):
+    with caplog.at_level(logging.CRITICAL, logger="tierscheck"):
         resp = await _call(
             fake_db=db,
             payload=_event(
@@ -352,7 +352,7 @@ async def test_webhook_missing_job_alerts_without_error(
     monkeypatch.setattr(settings, "stripe_webhook_secret", "whsec_test")
     ws = Workspace(id=uuid.uuid4(), name="PME", pass_tier="NONE", expires_at=None)
     missing = uuid.uuid4()
-    with caplog.at_level(logging.CRITICAL, logger="capfacture"):
+    with caplog.at_level(logging.CRITICAL, logger="tierscheck"):
         resp = await _call(
             fake_db=_FakeAsyncSession(workspaces={ws.id: ws}),
             payload=_event(

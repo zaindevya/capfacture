@@ -6,7 +6,7 @@ import json
 import logging
 from typing import Any
 
-_logger = logging.getLogger("capfacture")
+_logger = logging.getLogger("tierscheck")
 if not _logger.handlers:
     _handler = logging.StreamHandler()
     _handler.setFormatter(logging.Formatter("%(message)s"))

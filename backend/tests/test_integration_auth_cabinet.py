@@ -155,7 +155,7 @@ async def test_magic_link_cabinet_flow_and_tenant_isolation(
             assert list_resp.status_code == 200
             assert any(f["id"] == folder_id for f in list_resp.json()["folders"])
 
-            # 8. Upload cabinet PNG logo -> 200 + stored in capfacture-branding
+            # 8. Upload cabinet PNG logo -> 200 + stored in tierscheck-branding
             png_bytes = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
             logo_resp = await client_a.post(
                 "/api/v1/workspace/branding",

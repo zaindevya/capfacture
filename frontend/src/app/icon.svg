@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
   <defs>
-    <linearGradient id="cf-grad" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+    <linearGradient id="tc-grad" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#2563EB" />
       <stop offset="100%" stop-color="#1E40AF" />
     </linearGradient>
   </defs>
-  <rect width="32" height="32" rx="8" fill="url(#cf-grad)" />
+  <rect width="32" height="32" rx="8" fill="url(#tc-grad)" />
   <path
     d="M10.5 7.5h7.25L22.5 12.25V23a1.5 1.5 0 0 1-1.5 1.5h-10.5A1.5 1.5 0 0 1 9 23V9a1.5 1.5 0 0 1 1.5-1.5Z"
     stroke="#FFFFFF"

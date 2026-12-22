@@ -1,4 +1,4 @@
-"""Initial CapFacture schema matching Doc 3 §4 DDL verbatim.
+"""Initial TiersCheck schema matching Doc 3 §4 DDL verbatim.
 
 Revision ID: 0001_initial_schema
 Revises:

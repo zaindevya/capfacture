@@ -121,19 +121,19 @@ def get_mailer() -> Mailer:
 def build_magic_link_email(to_email: str, verify_url: str) -> EmailMessage:
     """Build the French passwordless magic-link login email."""
     escaped_url = html.escape(verify_url, quote=True)
-    subject = "Votre lien de connexion CapFacture"
+    subject = "Votre lien de connexion TiersCheck"
     text_body = (
         "Bonjour,\n\n"
-        "Cliquez sur le lien ci-dessous pour accéder à votre espace CapFacture "
+        "Cliquez sur le lien ci-dessous pour accéder à votre espace TiersCheck "
         "(valable 15 minutes, usage unique) :\n\n"
         f"{verify_url}\n\n"
         "Si vous n'êtes pas à l'origine de cette demande, vous pouvez ignorer cet e-mail.\n\n"
         "—\n"
-        "CapFacture — Solution Compatible de pré-contrôle (non Plateforme Agréée).\n"
+        "TiersCheck — Solution Compatible de pré-contrôle (non Plateforme Agréée).\n"
     )
     html_body = (
         '<div style="font-family:system-ui,-apple-system,sans-serif;color:#0f172a;max-width:560px">'
-        '<h2 style="margin:0 0 12px;font-size:18px;">Connexion à votre espace CapFacture</h2>'
+        '<h2 style="margin:0 0 12px;font-size:18px;">Connexion à votre espace TiersCheck</h2>'
         '<p style="margin:0 0 16px;line-height:1.5;">'
         "Cliquez sur le bouton ci-dessous pour vous connecter à votre espace "
         "(lien à usage unique valable <strong>15 minutes</strong>)."
@@ -141,13 +141,13 @@ def build_magic_link_email(to_email: str, verify_url: str) -> EmailMessage:
         f'<p style="margin:0 0 20px;"><a href="{escaped_url}" '
         'style="display:inline-block;background:#1d4ed8;color:#ffffff;padding:10px 18px;'
         'border-radius:8px;text-decoration:none;font-weight:600;">'
-        "Se connecter à CapFacture</a></p>"
+        "Se connecter à TiersCheck</a></p>"
         '<p style="margin:0 0 16px;font-size:13px;color:#475569;">'
         "Si vous n'êtes pas à l'origine de cette demande, vous pouvez ignorer cet e-mail."
         "</p>"
         '<hr style="border:none;border-top:1px solid #e2e8f0;margin:16px 0;" />'
         '<p style="margin:0;font-size:12px;color:#64748b;">'
-        "CapFacture — Solution Compatible de pré-contrôle (non Plateforme Agréée)."
+        "TiersCheck — Solution Compatible de pré-contrôle (non Plateforme Agréée)."
         "</p>"
         "</div>"
     )

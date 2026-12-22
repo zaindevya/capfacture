@@ -93,14 +93,14 @@ export function HomePreview() {
     filter === "all" ? DEMO_ROWS : DEMO_ROWS.filter((r) => r.category === filter);
 
   return (
-    <section aria-label="Aperçu du résultat CapFacture" className="mx-auto mt-14 max-w-5xl">
+    <section aria-label="Aperçu du résultat TiersCheck" className="mx-auto mt-14 max-w-5xl">
       <div className="mb-5 text-center">
         <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-blue-700">
           <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
           Aperçu concret du résultat
         </span>
         <h2 className="mt-1.5 text-2xl font-bold tracking-tight text-slate-900">
-          Voici ce que CapFacture détecte en quelques secondes
+          Voici ce que TiersCheck détecte en quelques secondes
         </h2>
       </div>
 

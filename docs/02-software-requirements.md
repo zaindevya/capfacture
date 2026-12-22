@@ -1,4 +1,4 @@
-# Software Requirements Specification (SRS) — CapFacture
+# Software Requirements Specification (SRS) — TiersCheck
 
 **Version:** 1.1  
 **Date:** December 19, 2026  
@@ -9,10 +9,10 @@
 
 ## 1. Introduction & Traceability Convention
 
-This Software Requirements Specification (SRS) derives atomic, testable, SMART software requirements (`SWE-*`) from the System Requirements (`SYS-*`) defined in Doc 1 for **CapFacture** (repository: `facture-preflight`).
+This Software Requirements Specification (SRS) derives atomic, testable, SMART software requirements (`SWE-*`) from the System Requirements (`SYS-*`) defined in Doc 1 for **TiersCheck** (repository: `facture-preflight`).
 
 > [!IMPORTANT]
-> **Hard Product Scope Boundary:** CapFacture is an upstream *Solution Compatible* pre-flight SaaS. It is **not** a *Plateforme Agréée (PA)*, does **not** connect to XP Z12-013 PA APIs, does **not** transmit invoices to DGFiP/PPF or counterparty PAs, and does **not** perform e-reporting.
+> **Hard Product Scope Boundary:** TiersCheck is an upstream *Solution Compatible* pre-flight SaaS. It is **not** a *Plateforme Agréée (PA)*, does **not** connect to XP Z12-013 PA APIs, does **not** transmit invoices to DGFiP/PPF or counterparty PAs, and does **not** perform e-reporting.
 
 ### Regulatory Context (from Doc 1)
 - **Sept 1, 2026 (in force):** mandatory e-invoice **reception** for all VAT-liable French businesses; emission + e-reporting for GE/ETI.
@@ -30,7 +30,7 @@ This Software Requirements Specification (SRS) derives atomic, testable, SMART s
 
 | Interface | Protocol / Format | Constraints & SLA |
 | :--- | :--- | :--- |
-| **DINUM API Recherche d'Entreprises** | HTTPS REST (`GET https://recherche-entreprises.api.gouv.fr/search`) | Unauthenticated; requires descriptive `User-Agent` header (`CapFacture-Preflight/0.1 (contact@capfacture.fr)`); hard rate limits of **7 req/s per IP** and **30 req/s per ASN**; must honor HTTP `429 Retry-After`. Fully non-diffusible businesses (`statut_diffusion = "N"`) are omitted (`results: []`), while `statut_diffusion = "P"` or `"[NON-DIFFUSIBLE]"` / `"[PROTÉGÉ]"` sentinels appear on partially diffusible/protected records. |
+| **DINUM API Recherche d'Entreprises** | HTTPS REST (`GET https://recherche-entreprises.api.gouv.fr/search`) | Unauthenticated; requires descriptive `User-Agent` header (`TiersCheck-Preflight/0.1 (contact@tierscheck.fr)`); hard rate limits of **7 req/s per IP** and **30 req/s per ASN**; must honor HTTP `429 Retry-After`. Fully non-diffusible businesses (`statut_diffusion = "N"`) are omitted (`results: []`), while `statut_diffusion = "P"` or `"[NON-DIFFUSIBLE]"` / `"[PROTÉGÉ]"` sentinels appear on partially diffusible/protected records. |
 | **Chorus Pro PPF Annuaire Bridge** | Manual file export/import (`.txt` / `.csv`) | Exported UTF-8 `.txt` chunks enforcing **both `<= 5,000 SIRENs per file` and `<= 900 KB`** (`< 1 MB` Chorus Pro ceiling), 1 verified 9-digit SIREN per line, for manual upload on `facturation.chorus-pro.gouv.fr` and result CSV re-import. |
 | **EU-Resident LLM Endpoint** | HTTPS JSON (Vertex AI EU `europe-west9` / `europe-west1`) | Zero data retention, zero model training on customer payloads, strict structured JSON output schema, `<= 30 s` timeout per page. |
 | **Stripe Checkout & Webhooks** | HTTPS REST + signed webhook (`Stripe-Signature`) | HMAC-SHA256 signature verification; idempotent `checkout.session.completed` handling (`v1.0-Launch`, June 2027). |
@@ -75,7 +75,7 @@ This Software Requirements Specification (SRS) derives atomic, testable, SMART s
 - **ID**: `SWE-CLN-004`
 - **Parent SYS-ID(s)**: `SYS-FUNC-004`, `SYS-NFR-002`
 - **Priority**: `MUST`
-- **Statement**: The DINUM Enrichment Worker shall execute all local checks (encoding, Luhn/La Poste, scientific notation, TVA validation/computation, duplicate detection) on `100%` of rows immediately, query the local 30-day `sirene_cache` first and, on cache miss, call the DINUM API with a descriptive `User-Agent` header (e.g., `CapFacture-Preflight/0.1 (contact@capfacture.fr)`) under an adaptive AIMD token-bucket rate limiter initialized at `5.0 req/s` (hard-capped `< 7 req/s` IP limit), honoring HTTP `429 Retry-After` with up to `5` retries. For unpaid anonymous jobs (`is_unlocked = FALSE`), outbound DINUM API enrichment shall be strictly capped to the first `100` rows and the job shall transition to `PARTIAL_FREE`; rows `101+` shall be enriched only after `is_unlocked = TRUE` (Stripe webhook or active Cabinet Pack). When a 14-digit SIRET is supplied, the worker shall check the establishment-level `etat_administratif` in addition to the legal unit's status, flagging closed legal units as `CLOSED_ENTITY`, closed establishments under an active legal unit as `ESTABLISHMENT_CLOSED`, and missing establishments as `ESTABLISHMENT_NOT_FOUND`. Ambiguous fuzzy matches with tied top scores shall be flagged `AMBIGUOUS_MATCH`. A Luhn-valid SIREN returning `0` results (`results: []`) shall preserve user data and be tagged `NOT_FOUND_OR_NON_DIFFUSIBLE` (not `INVALID_SIREN`) (`v1.0-RD`).
+- **Statement**: The DINUM Enrichment Worker shall execute all local checks (encoding, Luhn/La Poste, scientific notation, TVA validation/computation, duplicate detection) on `100%` of rows immediately, query the local 30-day `sirene_cache` first and, on cache miss, call the DINUM API with a descriptive `User-Agent` header (e.g., `TiersCheck-Preflight/0.1 (contact@tierscheck.fr)`) under an adaptive AIMD token-bucket rate limiter initialized at `5.0 req/s` (hard-capped `< 7 req/s` IP limit), honoring HTTP `429 Retry-After` with up to `5` retries. For unpaid anonymous jobs (`is_unlocked = FALSE`), outbound DINUM API enrichment shall be strictly capped to the first `100` rows and the job shall transition to `PARTIAL_FREE`; rows `101+` shall be enriched only after `is_unlocked = TRUE` (Stripe webhook or active Cabinet Pack). When a 14-digit SIRET is supplied, the worker shall check the establishment-level `etat_administratif` in addition to the legal unit's status, flagging closed legal units as `CLOSED_ENTITY`, closed establishments under an active legal unit as `ESTABLISHMENT_CLOSED`, and missing establishments as `ESTABLISHMENT_NOT_FOUND`. Ambiguous fuzzy matches with tied top scores shall be flagged `AMBIGUOUS_MATCH`. A Luhn-valid SIREN returning `0` results (`results: []`) shall preserve user data and be tagged `NOT_FOUND_OR_NON_DIFFUSIBLE` (not `INVALID_SIREN`) (`v1.0-RD`).
 - **Verification Method**: `Integration Test`
 - **Acceptance Criteria (Given / When / Then)**:
   - *Given* `100` uncached valid SIRENs on an unlocked job, *When* enriched, *Then* outbound DINUM requests stay `<= 6.5 req/s` and closed establishments are tagged `CLOSED_ENTITY`.

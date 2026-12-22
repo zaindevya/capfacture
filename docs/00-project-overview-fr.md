@@ -1,12 +1,12 @@
-# CapFacture — Présentation du Projet
+# TiersCheck — Présentation du Projet
 
 ## 1. Synthèse exécutive
 
-**CapFacture** est une plateforme de préparation, de fiabilisation des référentiels clients et d'audit de conformité pré-émission conçue pour accompagner la réforme française de la facturation électronique (2026–2027).
+**TiersCheck** est une plateforme de préparation, de fiabilisation des référentiels clients et d'audit de conformité pré-émission conçue pour accompagner la réforme française de la facturation électronique (2026–2027).
 
 Avant qu'une entreprise puisse émettre ses factures électroniques via une plateforme agréée, deux prérequis opérationnels doivent être réunis : son **référentiel clients** (raison sociale, SIREN/SIRET, numéro de TVA, adresse) doit être exact, et ses **modèles de factures** doivent comporter l'ensemble des mentions légales obligatoires. Sur le terrain, la majorité des TPE/PME disposent d'exports tableur dégradés et de modèles Word ou Excel incomplets.
 
-CapFacture intervient en amont de l'échéance légale. L'outil permet aux dirigeants et aux cabinets d'expertise comptable de nettoyer et vérifier leurs fichiers clients auprès des référentiels publics officiels, de préparer le contrôle d'adressage dans l'Annuaire national, et d'auditer leurs modèles de factures au regard des exigences 2027—afin d'éviter les rejets de factures et les sanctions fiscales dès le passage en production.
+TiersCheck intervient en amont de l'échéance légale. L'outil permet aux dirigeants et aux cabinets d'expertise comptable de nettoyer et vérifier leurs fichiers clients auprès des référentiels publics officiels, de préparer le contrôle d'adressage dans l'Annuaire national, et d'auditer leurs modèles de factures au regard des exigences 2027—afin d'éviter les rejets de factures et les sanctions fiscales dès le passage en production.
 
 ---
 
@@ -27,9 +27,9 @@ CapFacture intervient en amont de l'échéance légale. L'outil permet aux dirig
 ## 3. Positionnement produit et périmètre
 
 > [!IMPORTANT]
-> **Limite de périmètre :** CapFacture est une **Solution Compatible** dédiée à la préparation et à l'audit pré-émission. Ce n'est **pas** une *Plateforme Agréée (PA)* : le produit ne transmet aucune facture à la DGFiP, au PPF ou à une PA tierce, et ne réalise aucun *e-reporting*.
+> **Limite de périmètre :** TiersCheck est une **Solution Compatible** dédiée à la préparation et à l'audit pré-émission. Ce n'est **pas** une *Plateforme Agréée (PA)* : le produit ne transmet aucune facture à la DGFiP, au PPF ou à une PA tierce, et ne réalise aucun *e-reporting*.
 
-| Critère | CapFacture (v1) | Plateforme Agréée (PA) | Portail Public de Facturation (PPF) |
+| Critère | TiersCheck (v1) | Plateforme Agréée (PA) | Portail Public de Facturation (PPF) |
 | :--- | :--- | :--- | :--- |
 | **Statut réglementaire** | *Solution Compatible* (pré-émission) | Plateforme immatriculée par la DGFiP | Infrastructure publique de l'État |
 | **Rôle principal** | Nettoyage clients, audit PDF, génération/validation Factur-X | Émission, réception, contrôle fiscal, routage des statuts | Annuaire central d'adressage et concentrateur fiscal |

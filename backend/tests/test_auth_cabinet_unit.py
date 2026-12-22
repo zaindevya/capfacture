@@ -55,7 +55,7 @@ def test_magic_link_email_is_french_with_non_pa_disclaimer() -> None:
     msg = build_magic_link_email(
         "cabinet@exemple.fr", "http://localhost:3000/auth/verify?token=abc"
     )
-    assert "CapFacture" in msg.subject
+    assert "TiersCheck" in msg.subject
     assert "15 minutes" in msg.text_body
     assert "Solution Compatible" in msg.text_body
     assert "http://localhost:3000/auth/verify?token=abc" in msg.html_body

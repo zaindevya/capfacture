@@ -19,7 +19,7 @@ from app.api.v1.jobs import router as jobs_router
 from app.config import settings
 from app.db.session import get_db
 
-app = FastAPI(title="Facture Pre-Flight API", version="0.1.0")
+app = FastAPI(title="TiersCheck API", version="0.1.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[o.strip() for o in settings.frontend_origin.split(",") if o.strip()],

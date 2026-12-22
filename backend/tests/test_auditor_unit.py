@@ -227,7 +227,7 @@ def test_weasyprint_report_standard_and_whitelabel() -> None:
     assert standard_pdf.startswith(b"%PDF-")
     with fitz.open(stream=standard_pdf, filetype="pdf") as doc:
         text = "\n".join(doc.load_page(i).get_text("text") for i in range(doc.page_count))
-    assert "CapFacture" in text
+    assert "TiersCheck" in text
     assert "Plateforme Agréée" in text
 
     whitelabel_pdf = render_audit_report_pdf(

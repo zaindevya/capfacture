@@ -32,7 +32,7 @@ def valid_production_kwargs() -> dict[str, object]:
         "anon_session_secret": "x" * 40,
         "jwt_secret": "y" * 40,
         "llm_provider": "vertex_eu",
-        "gcp_project_id": "capfacture-eu",
+        "gcp_project_id": "tierscheck-eu",
         "s3_endpoint_url": "https://s3.fr-par.scw.cloud",
         "s3_access_key": "SCWXXXXXXXXXXXXXXXXX",
         "s3_secret_key": "s" * 36,

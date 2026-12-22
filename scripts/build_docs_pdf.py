@@ -19,7 +19,7 @@ DOCUMENTS = [
         "src": DOCS_DIR / "00-project-overview-en.md",
         "out": PDF_DIR / "00-project-overview-en.pdf",
         "category": "Project Overview",
-        "title": "CapFacture — Project Overview",
+        "title": "TiersCheck — Project Overview",
         "subtitle": "Upstream Readiness, Client-Data Hygiene, and Pre-Emission Compliance for France's 2026–2027 E-Invoicing Reform",
         "lang": "English",
     },
@@ -27,7 +27,7 @@ DOCUMENTS = [
         "src": DOCS_DIR / "00-project-overview-fr.md",
         "out": PDF_DIR / "00-project-overview-fr.pdf",
         "category": "Présentation du Projet",
-        "title": "CapFacture — Présentation du Projet",
+        "title": "TiersCheck — Présentation du Projet",
         "subtitle": "Préparation, fiabilisation des référentiels clients et audit de conformité pré-émission pour la réforme de la facturation électronique (2026–2027)",
         "lang": "Français",
     },
@@ -35,7 +35,7 @@ DOCUMENTS = [
         "src": DOCS_DIR / "01-cahier-des-charges.md",
         "out": PDF_DIR / "01-cahier-des-charges.pdf",
         "category": "Doc 1 — Cahier des Charges",
-        "title": "Cahier des Charges — CapFacture",
+        "title": "Cahier des Charges — TiersCheck",
         "subtitle": "Préparation, assainissement des référentiels clients et audit de conformité pré-émission",
         "lang": "Français",
     },
@@ -43,7 +43,7 @@ DOCUMENTS = [
         "src": DOCS_DIR / "02-software-requirements.md",
         "out": PDF_DIR / "02-software-requirements.pdf",
         "category": "Doc 2 — Software Requirements Specification",
-        "title": "Software Requirements Specification (SRS) — CapFacture",
+        "title": "Software Requirements Specification (SRS) — TiersCheck",
         "subtitle": "ISO/IEC/IEEE 29148 + SMART Software Requirements (SWE-*) & Traceability Matrix",
         "lang": "English",
     },
@@ -51,7 +51,7 @@ DOCUMENTS = [
         "src": DOCS_DIR / "03-technical-conception.md",
         "out": PDF_DIR / "03-technical-conception.pdf",
         "category": "Doc 3 — Technical Conception Document",
-        "title": "Technical Conception Document (TCD) — CapFacture",
+        "title": "Technical Conception Document (TCD) — TiersCheck",
         "subtitle": "C4 Architecture, Mermaid Flows, PostgreSQL DDL, OpenAPI Contracts & ADRs",
         "lang": "English",
     },
@@ -59,7 +59,7 @@ DOCUMENTS = [
         "src": DOCS_DIR / "04-deployment-runbook.md",
         "out": PDF_DIR / "04-deployment-runbook.pdf",
         "category": "Doc 4 — Operations & Deployment",
-        "title": "Production Deployment & Operations Runbook — CapFacture",
+        "title": "Production Deployment & Operations Runbook — TiersCheck",
         "subtitle": "Scaleway fr-par, Docker Compose, Caddy TLS, S3 Lifecycle & Incident Playbooks",
         "lang": "English",
     },
@@ -67,7 +67,7 @@ DOCUMENTS = [
         "src": DOCS_DIR / "05-gdpr-compliance-pack.md",
         "out": PDF_DIR / "05-gdpr-compliance-pack.pdf",
         "category": "Doc 5 — Conformité RGPD & Légal",
-        "title": "Dossier de Conformité RGPD & Pré-Lancement Légal — CapFacture",
+        "title": "Dossier de Conformité RGPD & Pré-Lancement Légal — TiersCheck",
         "subtitle": "Registre Art. 30 RGPD, Sous-traitants, Procédure CNIL 72h & Liste LCEN",
         "lang": "Français",
     },
@@ -75,7 +75,7 @@ DOCUMENTS = [
         "src": DOCS_DIR / "06-qa-launch-checklist.md",
         "out": PDF_DIR / "06-qa-launch-checklist.pdf",
         "category": "Doc 6 — Pre-Launch QA",
-        "title": "Pre-Launch QA & Compliance Checklist — CapFacture",
+        "title": "Pre-Launch QA & Compliance Checklist — TiersCheck",
         "subtitle": "Automated Gates, Live Dry-Runs, Regulatory Alignment & Security Sign-Off",
         "lang": "English",
     },
@@ -83,7 +83,7 @@ DOCUMENTS = [
         "src": DOCS_DIR / "07-post-launch-roadmap.md",
         "out": PDF_DIR / "07-post-launch-roadmap.pdf",
         "category": "Doc 7 — Roadmap",
-        "title": "Post-Launch Roadmap (Phase 2 & 2027+) — CapFacture",
+        "title": "Post-Launch Roadmap (Phase 2 & 2027+) — TiersCheck",
         "subtitle": "Pilot Readiness, June 2027 Launch & Post-Launch Scale Evolutions",
         "lang": "English",
     },
@@ -454,7 +454,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     <div>
       <div class="cover-top-bar"></div>
       <div class="brand-row">
-        <span class="brand-name">CapFacture</span>
+        <span class="brand-name">TiersCheck</span>
         <span class="category-badge">{category}</span>
       </div>
       <h1 class="cover-title" style="border:none;padding:0;">{doc_title}</h1>
@@ -577,7 +577,7 @@ def build_pdf(doc: dict[str, object], tmp_dir: pathlib.Path) -> None:
         toc_label="Sommaire" if is_fr else "Contents",
         repo_label="Dépôt : facture-preflight" if is_fr else "Repository: facture-preflight",
         confidential_label="Document de projet — Diffusion interne" if is_fr else "Project Brief — Internal Distribution",
-        footer_copy="CapFacture — Copie de validation v0.2.0" if is_fr else "CapFacture — Validation Copy v0.2.0",
+        footer_copy="TiersCheck — Copie de validation v0.2.0" if is_fr else "TiersCheck — Validation Copy v0.2.0",
         md_json=json.dumps(md_text),
     )
 
@@ -606,7 +606,7 @@ def main() -> int:
         print(f"Error: Chrome not found at {CHROME_BIN}", file=sys.stderr)
         return 1
 
-    with tempfile.TemporaryDirectory(prefix="capfacture-docs-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="tierscheck-docs-") as tmp:
         tmp_dir = pathlib.Path(tmp)
         for doc in DOCUMENTS:
             build_pdf(doc, tmp_dir)

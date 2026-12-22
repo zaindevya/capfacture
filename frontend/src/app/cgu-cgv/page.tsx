@@ -20,13 +20,13 @@ export default function CguCgvPage() {
       <section className="space-y-2 text-sm leading-relaxed text-slate-700">
         <h2 className="text-lg font-semibold text-slate-900">1. Objet et périmètre non-PA</h2>
         <p>
-          CapFacture fournit des outils logiciels de pré-contrôle en ligne : nettoyage et
+          TiersCheck fournit des outils logiciels de pré-contrôle en ligne : nettoyage et
           enrichissement SIRENE de fichiers clients, préparation de lots Annuaire PPF (Chorus Pro),
           audit des mentions obligatoires sur modèles de factures PDF et validation/génération
           Factur-X 1.10.
         </p>
         <p>
-          CapFacture agit exclusivement en tant que <strong>Solution Compatible</strong> amont et{" "}
+          TiersCheck agit exclusivement en tant que <strong>Solution Compatible</strong> amont et{" "}
           <strong>n&apos;est pas une Plateforme Agréée (PA)</strong>. Le client demeure seul
           responsable de la transmission de ses factures via la PA de son choix.
         </p>
@@ -60,7 +60,7 @@ export default function CguCgvPage() {
       <section className="space-y-2 text-sm leading-relaxed text-slate-700">
         <h2 className="text-lg font-semibold text-slate-900">3. Responsabilité</h2>
         <p>
-          CapFacture fournit une aide technique et réglementaire au pré-contrôle sur la base des
+          TiersCheck fournit une aide technique et réglementaire au pré-contrôle sur la base des
           référentiels publics (DINUM SIRENE, CGI, spécifications Factur-X). Les résultats ne
           constituent pas un conseil juridique ou fiscal et ne se substituent pas à la validation
           finale par votre expert-comptable ou votre Plateforme Agréée.

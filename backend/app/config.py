@@ -6,17 +6,17 @@ from pydantic_settings import BaseSettings
 
 class Settings(BaseSettings):
     database_url: str = (
-        "postgresql+asyncpg://capfacture:capfacture_dev_password@localhost:5432/capfacture"
+        "postgresql+asyncpg://tierscheck:tierscheck_dev_password@localhost:5432/tierscheck"
     )
     s3_endpoint_url: str = "http://localhost:9000"
     s3_access_key: str = "minioadmin"
     s3_secret_key: str = "minioadmin_dev_password"
-    s3_ephemeral_bucket: str = "capfacture-ephemeral"
-    s3_branding_bucket: str = "capfacture-branding"
+    s3_ephemeral_bucket: str = "tierscheck-ephemeral"
+    s3_branding_bucket: str = "tierscheck-branding"
     s3_region: str = "fr-par"
     app_env: str = "development"
     frontend_origin: str = "http://localhost:3000"
-    dinum_user_agent: str = "CapFacture-Preflight/0.1 (contact@capfacture.fr)"
+    dinum_user_agent: str = "TiersCheck-Preflight/0.1 (contact@tierscheck.fr)"
     dinum_base_url: str = "https://recherche-entreprises.api.gouv.fr"
     anon_session_secret: str = "change-me-in-production"
     jwt_secret: str = "change-me-jwt-in-production"
@@ -24,8 +24,8 @@ class Settings(BaseSettings):
     magic_link_ttl_minutes: int = 15
     cookie_secure: bool = False
     email_provider: Literal["smtp", "brevo"] = "smtp"
-    email_from: str = "no-reply@capfacture.fr"
-    email_from_name: str = "CapFacture"
+    email_from: str = "no-reply@tierscheck.fr"
+    email_from_name: str = "TiersCheck"
     smtp_host: str = "localhost"
     smtp_port: int = 1025
     smtp_username: str = ""

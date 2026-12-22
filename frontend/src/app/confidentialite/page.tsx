@@ -12,7 +12,7 @@ export default function ConfidentialitePage() {
           Politique de confidentialité &amp; RGPD
         </h1>
         <p className="mt-2 text-sm text-slate-600">
-          CapFacture applique le principe de minimisation des données et une conservation
+          TiersCheck applique le principe de minimisation des données et une conservation
           strictement éphémère des fichiers importés.
         </p>
       </div>
@@ -22,7 +22,7 @@ export default function ConfidentialitePage() {
           1. Hébergement 100 % Union Européenne
         </h2>
         <p>
-          Toutes les données traitées par CapFacture (base PostgreSQL, stockage objet S3, calcul et
+          Toutes les données traitées par TiersCheck (base PostgreSQL, stockage objet S3, calcul et
           inférence IA) résident exclusivement dans l&apos;Union Européenne (<code>fr-par</code> et{" "}
           <code>europe-west9</code>).
         </p>
@@ -88,8 +88,8 @@ export default function ConfidentialitePage() {
         <p>
           Conformément au RGPD, vous disposez d&apos;un droit d&apos;accès, de rectification et
           d&apos;effacement de vos données de compte (adresse e-mail et logo cabinet) en écrivant à{" "}
-          <a href="mailto:contact@capfacture.fr" className="text-blue-700 hover:underline">
-            contact@capfacture.fr
+          <a href="mailto:contact@tierscheck.fr" className="text-blue-700 hover:underline">
+            contact@tierscheck.fr
           </a>
           . Vous pouvez également introduire une réclamation auprès de la CNIL.
         </p>

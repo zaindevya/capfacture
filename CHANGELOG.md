@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to **CapFacture** (`facture-preflight`) are documented in this file.
+All notable changes to **TiersCheck** (`facture-preflight`) are documented in this file.
 
 ## [0.2.0] - 2026-12-19
 ### Added

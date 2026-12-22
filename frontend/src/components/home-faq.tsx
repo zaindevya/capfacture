@@ -22,14 +22,14 @@ const FAQ_ITEMS: FaqItem[] = [
       "Oui. Jusqu'à 100 clients, le nettoyage et l'export complet (CSV, Excel et Chorus Pro) sont 100 % gratuits, sans compte ni carte bancaire, avec 1 audit de facture PDF et la validation Factur-X inclus. Au-delà de 100 clients, vous pouvez activer le Pass PME (49 € HT en paiement unique pour des fichiers illimités et 10 audits PDF jusqu'au 31/10/2027) ou le Pack Cabinet (299 € HT sans reconduction).",
   },
   {
-    question: "CapFacture est-il une Plateforme Agréée (PA / ex-PDP) ?",
+    question: "TiersCheck est-il une Plateforme Agréée (PA / ex-PDP) ?",
     answer:
-      "Non. CapFacture est une Solution Compatible de préparation amont : nous nettoyons vos données clients et auditons vos modèles de factures avant la réforme, mais nous ne transmettons aucune facture à la DGFiP ou au Portail Public de Facturation (PPF).",
+      "Non. TiersCheck est une Solution Compatible de préparation amont : nous nettoyons vos données clients et auditons vos modèles de factures avant la réforme, mais nous ne transmettons aucune facture à la DGFiP ou au Portail Public de Facturation (PPF).",
   },
   {
     question: "Excel a transformé mes SIRET en « 4,43E+13 » ou supprimé les zéros. Est-ce réparable ?",
     answer:
-      "Oui. CapFacture détecte automatiquement les zéros initiaux supprimés par Excel, les problèmes d'encodage (accents cassés) et les SIRET tronqués en notation scientifique, puis vous propose la correspondance officielle issue de la base INSEE / SIRENE.",
+      "Oui. TiersCheck détecte automatiquement les zéros initiaux supprimés par Excel, les problèmes d'encodage (accents cassés) et les SIRET tronqués en notation scientifique, puis vous propose la correspondance officielle issue de la base INSEE / SIRENE.",
   },
   {
     question: "Puis-je obtenir une facture avec TVA pour ma comptabilité ?",

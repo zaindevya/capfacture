@@ -1,12 +1,12 @@
-# CapFacture — Project Overview
+# TiersCheck — Project Overview
 
 ## 1. Executive Summary
 
-**CapFacture** is an upstream readiness, client-data hygiene, and pre-emission compliance audit platform built for France's mandatory 2026–2027 electronic invoicing reform (*facturation électronique*).
+**TiersCheck** is an upstream readiness, client-data hygiene, and pre-emission compliance audit platform built for France's mandatory 2026–2027 electronic invoicing reform (*facturation électronique*).
 
 Before a French business can successfully emit electronic invoices through an accredited platform, two prerequisites must be met: its **client directory** (company names, SIREN/SIRET identifiers, VAT numbers, and addresses) must be accurate, and its **invoice templates** must include all legally required mentions. In practice, most small and medium-sized businesses operate with corrupted spreadsheet exports and outdated Word or Excel invoice layouts.
 
-CapFacture bridges this gap ahead of the legal deadline. It enables business owners and accounting firms to clean and verify client lists against official French public records, prepare national directory checks, and audit invoice templates against the 2027 legal requirements—eliminating invoice rejections and regulatory penalties before live emission begins.
+TiersCheck bridges this gap ahead of the legal deadline. It enables business owners and accounting firms to clean and verify client lists against official French public records, prepare national directory checks, and audit invoice templates against the 2027 legal requirements—eliminating invoice rejections and regulatory penalties before live emission begins.
 
 ---
 
@@ -27,9 +27,9 @@ CapFacture bridges this gap ahead of the legal deadline. It enables business own
 ## 3. Product Positioning & Scope
 
 > [!IMPORTANT]
-> **Scope Boundary:** CapFacture is an upstream **Solution Compatible** dedicated to pre-emission preparation and compliance auditing. It is **not** a *Plateforme Agréée (PA)*, does **not** transmit live invoices to the French tax authority (DGFiP/PPF) or counterparty platforms, and does **not** perform e-reporting.
+> **Scope Boundary:** TiersCheck is an upstream **Solution Compatible** dedicated to pre-emission preparation and compliance auditing. It is **not** a *Plateforme Agréée (PA)*, does **not** transmit live invoices to the French tax authority (DGFiP/PPF) or counterparty platforms, and does **not** perform e-reporting.
 
-| Dimension | CapFacture (v1) | Plateforme Agréée (PA) | Portail Public de Facturation (PPF) |
+| Dimension | TiersCheck (v1) | Plateforme Agréée (PA) | Portail Public de Facturation (PPF) |
 | :--- | :--- | :--- | :--- |
 | **Regulatory Status** | *Solution Compatible* (pre-emission) | DGFiP-accredited platform | State public infrastructure |
 | **Primary Role** | Client-data cleanup, PDF audit, Factur-X generation & validation | Live invoice emission, reception, fiscal controls, lifecycle routing | Central addressing directory & tax data concentrator |

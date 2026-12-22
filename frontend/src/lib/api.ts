@@ -234,7 +234,7 @@ export async function downloadJobExport(
   const fallbackExt = format === "annuaire_txt" ? "zip" : format;
   const filename = extractFilenameFromHeader(
     res.headers.get("Content-Disposition"),
-    `capfacture_${jobId}.${fallbackExt}`
+    `tierscheck_${jobId}.${fallbackExt}`
   );
 
   const url = URL.createObjectURL(blob);

@@ -1,4 +1,4 @@
-# Production Deployment & Operations Runbook — CapFacture
+# Production Deployment & Operations Runbook — TiersCheck
 
 **Version:** 1.0  
 **Date:** December 19, 2026  
@@ -9,18 +9,18 @@
 ## 1. Prerequisites & Infrastructure
 
 1. **EU VPS (`fr-par`)**: Ubuntu 24.04 LTS, 4 GB RAM, 40 GB SSD, Docker + Docker Compose v2, ports `80` and `443` open.
-2. **DNS**: Point `APP_DOMAIN` (e.g., `app.capfacture.fr`) `A` record to the VPS public IPv4.
+2. **DNS**: Point `APP_DOMAIN` (e.g., `app.tierscheck.fr`) `A` record to the VPS public IPv4.
 3. **Scaleway Object Storage (`fr-par`)**:
-   - Create `capfacture-ephemeral` with a **24-hour lifecycle expiration rule** (`Expiration: Days = 1`).
-   - Create `capfacture-branding` **without** expiration (stores Cabinet logos).
+   - Create `tierscheck-ephemeral` with a **24-hour lifecycle expiration rule** (`Expiration: Days = 1`).
+   - Create `tierscheck-branding` **without** expiration (stores Cabinet logos).
 4. **Google Cloud Vertex AI (`europe-west9`, Paris)**:
    - Enable Vertex AI API; create a service account with `roles/aiplatform.user`.
    - Download the JSON key to `./secrets/gcp-sa.json` on the VPS (`chmod 600 ./secrets/gcp-sa.json`).
 5. **Stripe Live**:
    - Create two one-time products/prices: **49 € HT** (`STRIPE_PRICE_PME_PASS`) and **299 € HT** (`STRIPE_PRICE_CABINET_PASS`).
    - Enable **Stripe Tax / B2B VAT** automatic calculation.
-   - Register webhook endpoint `https://app.capfacture.fr/api/v1/webhooks/stripe` listening to `checkout.session.completed` and `checkout.session.async_payment_succeeded`.
-6. **Brevo (EU)**: Verify sender domain (`no-reply@capfacture.fr`) with SPF, DKIM, and DMARC.
+   - Register webhook endpoint `https://app.tierscheck.fr/api/v1/webhooks/stripe` listening to `checkout.session.completed` and `checkout.session.async_payment_succeeded`.
+6. **Brevo (EU)**: Verify sender domain (`no-reply@tierscheck.fr`) with SPF, DKIM, and DMARC.
 
 ---
 
@@ -38,7 +38,7 @@ The `migrate` one-shot service automatically runs `alembic upgrade head` and `py
 
 ### Post-Deploy Verification
 ```bash
-curl -fsS https://app.capfacture.fr/health
+curl -fsS https://app.tierscheck.fr/health
 # Expected: {"status":"ok","database":"ok"}
 
 docker compose -f docker-compose.prod.yml ps
@@ -56,7 +56,7 @@ docker compose -f docker-compose.prod.yml ps
 - **Zero-PII Logs**: Never enable debug payload logging in production; logs record `job_id`, counts, and timings only.
 - **PostgreSQL Backup**:
   ```bash
-  docker exec capfacture_pg_prod pg_dump -U capfacture capfacture | gzip > backup_$(date +%F).sql.gz
+  docker exec tierscheck_pg_prod pg_dump -U tierscheck tierscheck | gzip > backup_$(date +%F).sql.gz
   ```
 - **Zero-Downtime Update**:
   ```bash

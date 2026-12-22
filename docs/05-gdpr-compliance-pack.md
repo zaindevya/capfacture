@@ -1,4 +1,4 @@
-# Dossier de Conformité RGPD & Pré-Lancement Légal — CapFacture
+# Dossier de Conformité RGPD & Pré-Lancement Légal — TiersCheck
 
 **Version :** 1.0  
 **Date :** 19 décembre 2026  
@@ -31,7 +31,7 @@
 
 ## 3. Procédure en Cas de Violation de Données (Art. 33–34 RGPD)
 
-1. **Détection & Confinement (T+0 à T+4h)** : Isoler le conteneur ou révoquer les clés compromises (`ANON_SESSION_SECRET`, `JWT_SECRET`, clés S3), purger immédiatement le bucket `capfacture-ephemeral`.
+1. **Détection & Confinement (T+0 à T+4h)** : Isoler le conteneur ou révoquer les clés compromises (`ANON_SESSION_SECRET`, `JWT_SECRET`, clés S3), purger immédiatement le bucket `tierscheck-ephemeral`.
 2. **Évaluation (T+4h à T+24h)** : Déterminer la nature des données exposées (en pratique, fenêtre maximale de 24h pour les fichiers clients/PDF).
 3. **Notification CNIL (<= 72h)** : Si un risque pour les droits et libertés est identifié, notifier la CNIL via le téléservice officiel sous 72 heures.
 4. **Information des personnes** : En cas de risque élevé, notifier les utilisateurs Espace Cabinet concernés par e-mail sans délai.

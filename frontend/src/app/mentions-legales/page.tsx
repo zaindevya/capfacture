@@ -18,7 +18,7 @@ export default function MentionsLegalesPage() {
       <section className="space-y-2 text-sm leading-relaxed text-slate-700">
         <h2 className="text-lg font-semibold text-slate-900">1. Éditeur du service</h2>
         <p>
-          Le site <strong>CapFacture</strong> est édité par :{" "}
+          Le site <strong>TiersCheck</strong> est édité par :{" "}
           <span className="rounded bg-amber-100 px-1.5 py-0.5 font-mono text-xs text-amber-900">
             [À COMPLÉTER AVANT MISE EN LIGNE — Raison sociale / Forme juridique]
           </span>
@@ -41,7 +41,7 @@ export default function MentionsLegalesPage() {
             [À COMPLÉTER AVANT MISE EN LIGNE — Nom et prénom]
           </span>
         </p>
-        <p>Contact : contact@capfacture.fr</p>
+        <p>Contact : contact@tierscheck.fr</p>
       </section>
 
       <section className="space-y-2 text-sm leading-relaxed text-slate-700">
@@ -62,9 +62,9 @@ export default function MentionsLegalesPage() {
           3. Nature du service (Solution Compatible non-PA)
         </h2>
         <p>
-          CapFacture est une <strong>Solution Compatible de pré-contrôle</strong> destinée à la
+          TiersCheck est une <strong>Solution Compatible de pré-contrôle</strong> destinée à la
           préparation des référentiels clients et des modèles de factures en amont de la réforme de
-          la facturation électronique 2026–2027. CapFacture <strong>n&apos;est pas</strong> une
+          la facturation électronique 2026–2027. TiersCheck <strong>n&apos;est pas</strong> une
           Plateforme Agréée (PA / ex-PDP), ne se connecte pas aux API PA (AFNOR XP Z12-013), ne
           transmet aucune facture à la DGFiP ou au Portail Public de Facturation (PPF) et
           n&apos;effectue aucun e-reporting.

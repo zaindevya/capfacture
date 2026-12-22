@@ -346,14 +346,14 @@ async def export_job(
         return Response(
             content=content,
             media_type="text/csv; charset=utf-8",
-            headers={"Content-Disposition": f'attachment; filename="capfacture_{job_id}.csv"'},
+            headers={"Content-Disposition": f'attachment; filename="tierscheck_{job_id}.csv"'},
         )
     if format == "xlsx":
         content = export_rows_to_xlsx(rows)
         return Response(
             content=content,
             media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            headers={"Content-Disposition": f'attachment; filename="capfacture_{job_id}.xlsx"'},
+            headers={"Content-Disposition": f'attachment; filename="tierscheck_{job_id}.xlsx"'},
         )
     if format == "annuaire_txt":
         try:

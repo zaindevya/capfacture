@@ -1,7 +1,7 @@
-# Post-Launch Roadmap (Phase 2 & 2027+) — CapFacture
+# Post-Launch Roadmap (Phase 2 & 2027+) — TiersCheck
 
 > [!IMPORTANT]
-> **Scope Boundary Preserved:** All Phase 2 evolutions remain strictly within CapFacture's *Solution Compatible* upstream preparation scope (no PA accreditation, no DGFiP/PPF invoice transmission, no e-reporting).
+> **Scope Boundary Preserved:** All Phase 2 evolutions remain strictly within TiersCheck's *Solution Compatible* upstream preparation scope (no PA accreditation, no DGFiP/PPF invoice transmission, no e-reporting).
 
 ---
 

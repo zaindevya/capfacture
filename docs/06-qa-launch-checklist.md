@@ -1,4 +1,4 @@
-# Pre-Launch QA & Compliance Checklist — CapFacture
+# Pre-Launch QA & Compliance Checklist — TiersCheck
 
 **Target Launch:** June 2027 (T-90 days before Sept 1, 2027 SME/TPE e-invoicing mandate)
 
@@ -23,5 +23,5 @@
 
 ## 4. Security, RGPD & Accessibility
 - [ ] Verify `APP_ENV=production`, `COOKIE_SECURE=true`, HSTS, and `MAX_UPLOAD_BYTES=26214400` (25 MB).
-- [ ] Verify Scaleway S3 `capfacture-ephemeral` 24-hour lifecycle expiration rule is active.
+- [ ] Verify Scaleway S3 `tierscheck-ephemeral` 24-hour lifecycle expiration rule is active.
 - [ ] Verify desktop (`1440px`) and mobile (`390px`) layouts have zero horizontal overflow and pass WCAG 2.1 AA / RGAA contrast checks.

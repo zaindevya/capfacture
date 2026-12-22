@@ -15,7 +15,9 @@ import { HomePreview } from "@/components/home-preview";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export const metadata: Metadata = {
-  title: "CapFacture — Pré-contrôle fichiers clients & facturation électronique 2027",
+  title: {
+    absolute: "TiersCheck — Pré-contrôle facturation électronique 2027",
+  },
 };
 
 export default function HomePage() {

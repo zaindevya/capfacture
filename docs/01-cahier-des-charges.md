@@ -1,4 +1,4 @@
-# Cahier des Charges — CapFacture
+# Cahier des Charges — TiersCheck
 
 **Préparation, assainissement des référentiels clients et audit de conformité pré-émission pour la réforme française de la facturation électronique (2026–2027)**
 
@@ -8,7 +8,7 @@
 
 | Attribut | Valeur |
 | :--- | :--- |
-| **Nom de travail du produit** | **CapFacture** (dépôt : `facture-preflight`) |
+| **Nom de travail du produit** | **TiersCheck** (dépôt : `facture-preflight`) |
 | **Version du document** | 1.1 |
 | **Date** | 19 décembre 2026 |
 | **Statut** | *Référentiel v0.2.0 — Modules M1–M5 & durcissement implémentés* |
@@ -20,7 +20,7 @@
 
 | Version | Date | Auteur | Modifications |
 | :--- | :--- | :--- | :--- |
-| 1.0 | 19/12/2026 | Zain | Rédaction initiale complète du Cahier des Charges CapFacture et du référentiel `SYS-*`. |
+| 1.0 | 19/12/2026 | Zain | Rédaction initiale complète du Cahier des Charges TiersCheck et du référentiel `SYS-*`. |
 | 1.1 | 19/12/2026 | Zain | Alignement tarifaire (49 € HT / 299 € HT), ajout de la purge immédiate en 1 clic et des modes démo sans exposition de données. |
 
 ---
@@ -46,14 +46,14 @@ Depuis la vague d'entrée en vigueur de septembre 2026, les TPE/PME et les *cabi
 
 ## 3. Positionnement Produit & Limites de Périmètre
 
-**CapFacture** est une **Solution Compatible** (outil de préparation et d'audit en amont).
+**TiersCheck** est une **Solution Compatible** (outil de préparation et d'audit en amont).
 
 > [!IMPORTANT]
-> **Limite de périmètre non négociable :** CapFacture n'est **pas** une Plateforme Agréée (PA). Le produit ne transmet aucune facture à la DGFiP, au PPF ou à une PA tierce, ne réalise aucun *e-reporting*, et ne requiert ni immatriculation DGFiP, ni certification ISO 27001 ou SecNumCloud.
+> **Limite de périmètre non négociable :** TiersCheck n'est **pas** une Plateforme Agréée (PA). Le produit ne transmet aucune facture à la DGFiP, au PPF ou à une PA tierce, ne réalise aucun *e-reporting*, et ne requiert ni immatriculation DGFiP, ni certification ISO 27001 ou SecNumCloud.
 
 ### 3.1 Tableau comparatif (In-Scope / Out-of-Scope)
 
-| Critère | CapFacture (v1) | Plateforme Agréée (PA) | Portail Public de Facturation (PPF) |
+| Critère | TiersCheck (v1) | Plateforme Agréée (PA) | Portail Public de Facturation (PPF) |
 | :--- | :--- | :--- | :--- |
 | **Statut réglementaire** | *Solution Compatible* (pré-émission) | Immatriculée par la DGFiP (3 ans renouvelables) | Infrastructure publique de l'État |
 | **Rôle principal** | Nettoyage SIREN/SIRET, audit PDF, génération/validation Factur-X | Émission, réception, contrôle fiscal, transmission des statuts | **Annuaire** central d'adressage et concentrateur de données fiscales |
@@ -117,7 +117,7 @@ Sont explicitement exclus de la version 1 :
 | `SYS-REG-002` | `MUST` | A, B | **Mentions B2B françaises historiques :** L'auditeur M3 doit vérifier la présence des mentions B2B obligatoires (Art. L441-9 C. com. et Art. 242 nonies A CGI) : identité et SIREN/SIRET/RCS du vendeur, numéro séquentiel et date d'émission, identité/adresse de l'acheteur, décomposition HT/TVA/TTC et taux, date d'échéance, taux des pénalités de retard et indemnité forfaitaire de 40 €. | Garantit que le modèle de facture est conforme au droit commun en vigueur. |
 | `SYS-REG-003` | `MUST` | A, B | **Alignement normatif AFNOR & Factur-X :** Les contrôles et générations doivent s'aligner sur les normes **AFNOR XP Z12-012 v1.5** (publiée le 10 décembre 2026, profils `EN 16931` et `EXTENDED-CTC-FR`, règles `BR-FR-CTC`), **XP Z12-014 v1.5** (publiée le 10 décembre 2026) et **Factur-X 1.10 / ZUGFeRD 2.6** (publiée le 8 décembre 2026, en précisant que le profil `BASIC WL` n'est toléré en France que jusqu'au 1er septembre 2027). | Assure la compatibilité technique avec les contrôles des PA. |
 | `SYS-REG-004` | `MUST` | A, B | **RGPD, purge automatique à 24 heures & suppression en 1 clic :** Tous les fichiers clients et factures PDF importés doivent être automatiquement et définitivement supprimés sous **24 heures** maximum (avec possibilité de suppression immédiate en 1 clic par l'utilisateur), sans aucun entraînement de modèles d'IA sur les données clients. | Minimise l'exposition RGPD et protège le secret des affaires. |
-| `SYS-REG-005` | `MUST` | A, B | **Mention légale non-PA :** L'interface et les rapports PDF exportés doivent afficher explicitement que CapFacture est une *Solution Compatible* de préparation et non une Plateforme Agréée (PA). | Prévient toute ambiguïté juridique vis-à-vis des utilisateurs. |
+| `SYS-REG-005` | `MUST` | A, B | **Mention légale non-PA :** L'interface et les rapports PDF exportés doivent afficher explicitement que TiersCheck est une *Solution Compatible* de préparation et non une Plateforme Agréée (PA). | Prévient toute ambiguïté juridique vis-à-vis des utilisateurs. |
 
 ### 5.3 Exigences Non-Fonctionnelles (`SYS-NFR-*`)
 

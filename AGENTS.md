@@ -1,4 +1,4 @@
-# AGENTS.md — CapFacture Engineering & Testing Contract
+# AGENTS.md — TiersCheck Engineering & Testing Contract
 
 ## 1. Toolchain & Stack
 - **Backend**: Python 3.12+ managed with `uv`, FastAPI, SQLAlchemy 2.0 (async), Alembic, `polars` + `fastexcel` (`calamine`), `procrastinate` (PostgreSQL 16 job queue), `httpx`, `pymupdf`, `weasyprint`, `factur-x`, `saxonche`.
@@ -7,7 +7,7 @@
 
 ## 2. Source of Truth & Scope Boundary
 - Always consult `docs/02-software-requirements.md` (`SWE-*`) and `docs/03-technical-conception.md` before implementing any module, schema, or endpoint.
-- **Hard v1 Scope Boundary**: CapFacture is an upstream *Solution Compatible* pre-flight SaaS. Never implement Plateforme Agréée (PA) transmission, e-reporting, or AFNOR XP Z12-013 PA APIs.
+- **Hard v1 Scope Boundary**: TiersCheck is an upstream *Solution Compatible* pre-flight SaaS. Never implement Plateforme Agréée (PA) transmission, e-reporting, or AFNOR XP Z12-013 PA APIs.
 
 ## 3. Testing Contract
 - **Unit Tests (`pytest`)**: Must run **100% offline** (zero live HTTP calls) using synthetic French fixtures in `backend/tests/fixtures/` covering all 12 Edge-Case Matrix scenarios in Doc 2 §5 (CP1252/BOM, delimiters, leading-zero loss, scientific notation `APPROXIMATE_SIRET` routing, La Poste mod-5 + head office `35600000000048`, HTTP 429 AIMD, closed establishments, non-diffusibles, scanned PDFs, *TVA sur les débits* `AMBER`, Factur-X Schematron, expired 24h `410 Gone`).

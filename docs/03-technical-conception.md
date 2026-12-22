@@ -1,4 +1,4 @@
-# Technical Conception Document (TCD) — CapFacture
+# Technical Conception Document (TCD) — TiersCheck
 
 **Version:** 1.1  
 **Date:** December 19, 2026  
@@ -9,15 +9,15 @@
 ## 1. Architecture Overview & C4 Views
 
 > [!IMPORTANT]
-> **Hard Product Scope Boundary:** CapFacture is an upstream *Solution Compatible* pre-flight SaaS. It is **not** a *Plateforme Agréée (PA)*, does **not** implement XP Z12-013 PA APIs, and does **not** transmit invoices or e-reporting to DGFiP/PPF.
+> **Hard Product Scope Boundary:** TiersCheck is an upstream *Solution Compatible* pre-flight SaaS. It is **not** a *Plateforme Agréée (PA)*, does **not** implement XP Z12-013 PA APIs, and does **not** transmit invoices or e-reporting to DGFiP/PPF.
 
-**Regulatory drivers (design inputs):** e-invoice **reception** mandatory for all VAT-liable French businesses since **Sept 1, 2026**; **emission + e-reporting** mandatory for PME/TPE/micro-entreprises from **Sept 1, 2027**; non-compliant emission exposes the issuer to a **€50/invoice fine, capped at €15,000/calendar year** (Loi de finances pour 2026). CapFacture launches June 2027 (T-90 days).
+**Regulatory drivers (design inputs):** e-invoice **reception** mandatory for all VAT-liable French businesses since **Sept 1, 2026**; **emission + e-reporting** mandatory for PME/TPE/micro-entreprises from **Sept 1, 2027**; non-compliant emission exposes the issuer to a **€50/invoice fine, capped at €15,000/calendar year** (Loi de finances pour 2026). TiersCheck launches June 2027 (T-90 days).
 
 ### 1.1 C4 System Context
 
 ```mermaid
 flowchart LR
-    UserA["TPE/PME User (Browser)"] -->|HTTPS| SaaS["CapFacture SaaS"]
+    UserA["TPE/PME User (Browser)"] -->|HTTPS| SaaS["TiersCheck SaaS"]
     UserB["Cabinet Comptable (Browser)"] -->|HTTPS| SaaS
     SaaS -->|HTTPS AIMD 5 req/s| DINUM["DINUM API Recherche d'Entreprises"]
     SaaS -->|HTTPS EU-only| Vertex["Vertex AI EU (europe-west9, Gemini 2.5 Flash)"]
@@ -84,7 +84,7 @@ flowchart TB
    - **Phase 1 (100% local, immediate)**: Encoding/delimiter parsing, scientific notation/padding, Luhn/La Poste checksums, TVA validation/computation, and duplicate detection run on `100%` of rows immediately, populating `jobs.total_rows` and `jobs.summary_stats`.
    - **Phase 2 (DINUM gating)**: For unpaid anonymous jobs (`is_unlocked = FALSE`), DINUM API calls (direct lookup + fuzzy match) are strictly capped to the first `100` rows, after which the job transitions to `status = 'PARTIAL_FREE'`. Rows `101+` are enriched only after `is_unlocked = TRUE` (Stripe `checkout.session.completed` webhook or active Cabinet Pack), which re-enqueues the worker to enrich remaining rows and transition to `COMPLETED`.
    - **Establishment-Level SIRET Status & Compliance Hardening**: When a 14-digit SIRET is supplied, check the establishment-level `etat_administratif` (from the matching entry in `matching_etablissements` / `siege`) in addition to the legal unit's `etat_administratif`, flagging closed legal units as `CLOSED_ENTITY`, closed establishments under an active legal unit as `ESTABLISHMENT_CLOSED`, and missing establishments as `ESTABLISHMENT_NOT_FOUND`. Detect `SIREN_SIRET_MISMATCH`, `INVALID_TVA`, `TVA_SIREN_MISMATCH`, and `AMBIGUOUS_MATCH` (tied fuzzy candidates).
-   - All outbound DINUM requests MUST include a descriptive `User-Agent` header (e.g., `CapFacture-Preflight/0.1 (contact@capfacture.fr)`). A Luhn-valid SIREN returning `0` results (`results: []`) preserves user data and is tagged `NOT_FOUND_OR_NON_DIFFUSIBLE` (never `INVALID_SIREN`).
+   - All outbound DINUM requests MUST include a descriptive `User-Agent` header (e.g., `TiersCheck-Preflight/0.1 (contact@tierscheck.fr)`). A Luhn-valid SIREN returning `0` results (`results: []`) preserves user data and is tagged `NOT_FOUND_OR_NON_DIFFUSIBLE` (never `INVALID_SIREN`).
    - The IP limit is under our control: start at `5.0 req/s`, additive increase `+0.1` per success, ceiling `6.5 req/s` (≥7% headroom below 7 req/s).
    - The ASN limit (30 req/s) is shared with neighboring tenants on the same hosting ASN and **cannot be pre-empted** locally; it surfaces only as HTTP `429`. Mitigation = honor `Retry-After` + multiplicative decrease + 30-day `sirene_cache`.
    - On `429`: sleep `Retry-After` seconds (fallback `2^attempt` s, capped 30 s, if header absent), then `rate = max(RATE_FLOOR, rate * 0.5)` with `RATE_FLOOR = 1.0 req/s` (never below `0.5 req/s`), so a sustained ASN spike cannot decay the bucket toward zero. After 5 consecutive failures for a row, mark it `DINUM_UNAVAILABLE` (job continues; row keeps original user data).
@@ -357,13 +357,13 @@ DELETE FROM magic_links WHERE expires_at < now();
 
 Worst-case retention for Layer 1 = 24 h + 1 h cron interval; the API additionally returns HTTP `410 Gone` for any job with `expires_at < now()` regardless of purge state.
 
-**Layer 2 — Storage-level backstop (S3 bucket lifecycle rule on `capfacture-ephemeral`, Scaleway `fr-par` / MinIO locally):**
+**Layer 2 — Storage-level backstop (S3 bucket lifecycle rule on `tierscheck-ephemeral`, Scaleway `fr-par` / MinIO locally):**
 
 ```json
 {"Rules": [{"ID": "purge-24h", "Status": "Enabled", "Filter": {"Prefix": ""}, "Expiration": {"Days": 1}}]}
 ```
 
-Layer 2 deletes any object orphaned by a Layer 1 failure (crash, DB rollback). Cabinet logos live in a **separate** non-expiring bucket (`capfacture-branding`) so they are not purged. `sirene_cache` holds only public SIRENE data (no customer payloads) and uses its own 30-day TTL.
+Layer 2 deletes any object orphaned by a Layer 1 failure (crash, DB rollback). Cabinet logos live in a **separate** non-expiring bucket (`tierscheck-branding`) so they are not purged. `sirene_cache` holds only public SIRENE data (no customer payloads) and uses its own 30-day TTL.
 
 ---
 
@@ -391,7 +391,7 @@ Layer 2 deletes any object orphaned by a Layer 1 failure (crash, DB rollback). C
 | `POST` | `/api/v1/auth/logout` | JWT | Clears Cabinet auth cookie | `200` |
 | `GET` | `/api/v1/cabinet/folders` | JWT (Cabinet) | List isolated client folders + recent 24h jobs | `200`, `401`, `403` |
 | `POST` | `/api/v1/cabinet/folders` | JWT (Cabinet) | Create isolated client folder (`company_name`, `siren`?) | `201`, `401`, `403`, `422` |
-| `POST` | `/api/v1/cabinet/workspace/branding` | JWT (Cabinet) | Multipart PNG/JPEG logo (`<= 2 MB`) → `capfacture-branding` S3 | `200`, `400`, `401`, `403` |
+| `POST` | `/api/v1/cabinet/workspace/branding` | JWT (Cabinet) | Multipart PNG/JPEG logo (`<= 2 MB`) → `tierscheck-branding` S3 | `200`, `400`, `401`, `403` |
 
 ### 5.1 End-to-End Job Lifecycle (`jobs.status`)
 

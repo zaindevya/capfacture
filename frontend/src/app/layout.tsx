@@ -21,11 +21,19 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "CapFacture — Pré-contrôle fichiers clients & facturation électronique 2027",
-    template: "%s | CapFacture",
+    default: "TiersCheck — Pré-contrôle facturation électronique 2027",
+    template: "%s | TiersCheck — Pré-contrôle facturation électronique 2027",
   },
   description:
     "Fiabilisez vos fichiers clients (SIREN, SIRET, TVA) via la base officielle SIRENE, auditez vos modèles de factures PDF et validez vos Factur-X avant la réforme 2026–2027.",
+  openGraph: {
+    siteName: "TiersCheck",
+    title: "TiersCheck — Pré-contrôle facturation électronique 2027",
+    description:
+      "Fiabilisez vos fichiers clients (SIREN, SIRET, TVA) via la base officielle SIRENE, auditez vos modèles de factures PDF et validez vos Factur-X avant la réforme 2026–2027.",
+    locale: "fr_FR",
+    type: "website",
+  },
 };
 
 export default function RootLayout({

@@ -1,24 +1,24 @@
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: capfacture_pg
+    container_name: tierscheck_pg
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-capfacture}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-capfacture_dev_password}
-      POSTGRES_DB: ${POSTGRES_DB:-capfacture}
+      POSTGRES_USER: ${POSTGRES_USER:-tierscheck}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tierscheck_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-tierscheck}
     ports:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-capfacture} -d ${POSTGRES_DB:-capfacture}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-tierscheck} -d ${POSTGRES_DB:-tierscheck}"]
       interval: 5s
       timeout: 5s
       retries: 5
 
   minio:
     image: cgr.dev/chainguard/minio:latest
-    container_name: capfacture_minio
+    container_name: tierscheck_minio
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
@@ -31,7 +31,7 @@ services:
 
   mailpit:
     image: axllent/mailpit:latest
-    container_name: capfacture_mailpit
+    container_name: tierscheck_mailpit
     ports:
       - "1025:1025"
       - "8025:8025"

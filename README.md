@@ -1,4 +1,4 @@
-# Facture Pre-Flight (CapFacture)
+# Facture Pre-Flight (TiersCheck)
 
 Upstream pre-flight readiness, client-data hygiene, and compliance audit SaaS for the **2026–2027 French e-invoicing reform** (*facturation électronique*).
 

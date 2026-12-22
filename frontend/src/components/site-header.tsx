@@ -48,7 +48,7 @@ export function SiteHeader() {
           <BrandLogo />
           <span className="flex flex-col">
             <span className="text-base font-bold tracking-tight text-slate-900">
-              CapFacture
+              TiersCheck
             </span>
             <span className="hidden text-[11px] font-medium text-slate-500 sm:block">
               Pré-contrôle facturation 2027

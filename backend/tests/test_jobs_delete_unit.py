@@ -172,7 +172,7 @@ async def test_owner_can_delete_csv_job_and_subsequent_access_returns_404(
 
     _install_overrides(db, s3)
     try:
-        caplog.set_level(logging.INFO, logger="capfacture")
+        caplog.set_level(logging.INFO, logger="tierscheck")
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
             client.cookies.set(ANON_COOKIE_NAME, owner_token)

@@ -172,8 +172,8 @@ export default function TarifsPage() {
         </p>
         <p className="mt-1.5">
           Une question avant de commander ? Écrivez-nous à{" "}
-          <a href="mailto:contact@capfacture.fr" className="font-medium text-blue-700 hover:underline">
-            contact@capfacture.fr
+          <a href="mailto:contact@tierscheck.fr" className="font-medium text-blue-700 hover:underline">
+            contact@tierscheck.fr
           </a>
           .
         </p>

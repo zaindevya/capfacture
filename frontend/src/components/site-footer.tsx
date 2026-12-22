@@ -12,11 +12,11 @@ export function SiteFooter() {
             <Link href="/" className="inline-flex items-center gap-2.5">
               <BrandLogo size="sm" />
               <span className="text-base font-bold tracking-tight text-slate-900">
-                CapFacture
+                TiersCheck
               </span>
             </Link>
             <p className="text-xs leading-relaxed text-slate-600">
-              CapFacture est une Solution Compatible de préparation pré-émission pour la réforme
+              TiersCheck est une Solution Compatible de préparation pré-émission pour la réforme
               2026–2027. Ce service n&apos;est pas une Plateforme Agréée (PA) et ne transmet aucune
               facture à la DGFiP ou au PPF.
             </p>
@@ -82,11 +82,11 @@ export function SiteFooter() {
               </li>
               <li className="pt-1">
                 <a
-                  href="mailto:contact@capfacture.fr"
+                  href="mailto:contact@tierscheck.fr"
                   className="inline-flex items-center gap-1.5 font-medium text-blue-700 hover:underline"
                 >
                   <Mail className="h-3.5 w-3.5" aria-hidden="true" />
-                  contact@capfacture.fr
+                  contact@tierscheck.fr
                 </a>
               </li>
               <li className="flex items-center gap-1.5 text-slate-600">
@@ -98,7 +98,7 @@ export function SiteFooter() {
         </div>
 
         <div className="mt-8 flex flex-col items-center justify-between gap-3 border-t border-slate-100 pt-6 text-xs text-slate-500 sm:flex-row">
-          <p>© {new Date().getFullYear()} CapFacture · Tous droits réservés</p>
+          <p>© {new Date().getFullYear()} TiersCheck · Tous droits réservés</p>
           <p className="inline-flex items-center gap-1.5 font-medium text-slate-600">
             <Lock className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
             Hébergement UE · Purge automatique des fichiers sous 24h
