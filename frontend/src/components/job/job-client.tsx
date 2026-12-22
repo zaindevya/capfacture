@@ -251,7 +251,7 @@ export function JobClient({ jobId, paymentStatus }: JobClientProps) {
           <AlertDescription>
             {preview.is_unlocked
               ? "Votre fichier est débloqué. L'enrichissement SIRENE des lignes restantes et les exports complets sont disponibles."
-              : "Confirmation en cours de réception… L'enrichissement SIRENE des lignes 16+ va démarrer automatiquement."}
+              : "Confirmation en cours de réception… L'enrichissement SIRENE des lignes 101+ va démarrer automatiquement."}
           </AlertDescription>
         </Alert>
       )}

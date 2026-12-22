@@ -30,7 +30,7 @@ from app.modules.billing.service import (
     resolve_cabinet_pass_expiry,
     verify_stripe_webhook,
 )
-from app.worker.app import procrastinate_app
+from app.worker.app import with_procrastinate_app
 from app.worker.tasks import defer_enrich_csv_job
 
 router = APIRouter(prefix="/api/v1", tags=["billing"])
@@ -44,8 +44,7 @@ _PAID_EVENT_TYPES = frozenset(
 
 
 async def _default_billing_enqueue(job_id: str) -> None:
-    async with procrastinate_app.open_async():
-        await defer_enrich_csv_job(job_id)
+    await with_procrastinate_app(lambda: defer_enrich_csv_job(job_id))
 
 
 def get_billing_enqueue_fn() -> EnqueueFn:

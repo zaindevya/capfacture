@@ -11,6 +11,7 @@ from app.modules.cleaner.sniffer import (
     MAX_FILE_SIZE_BYTES,
     FileTooLargeError,
     IngestionError,
+    TooManyRowsError,
     UnsupportedFileFormatError,
     detect_delimiter,
     detect_encoding,
@@ -128,3 +129,19 @@ def test_detect_encoding_and_delimiter_helpers() -> None:
     assert mapping.siret == "Numéro SIRET"
     assert mapping.raison_sociale == "Entreprise"
     assert mapping.code_postal == "CP"
+
+
+@pytest.mark.swe("SWE-CLN-001")
+def test_reject_csv_and_xlsx_exceeding_max_rows() -> None:
+    """CSV and XLSX inputs exceeding max_rows raise TooManyRowsError (HTTP 413, French)."""
+    csv_raw = b"SIREN;Raison Sociale\n732829320;A\n732829320;B\n732829320;C\n"
+    with pytest.raises(TooManyRowsError) as exc_csv:
+        ingest_file(csv_raw, "too_many.csv", max_rows=2)
+    assert exc_csv.value.http_status == 413
+    assert "2 lignes" in exc_csv.value.message
+
+    xlsx_raw = (FIXTURES_DIR / "clients_dirty.xlsx").read_bytes()
+    with pytest.raises(TooManyRowsError) as exc_xlsx:
+        ingest_file(xlsx_raw, "clients_dirty.xlsx", max_rows=3)
+    assert exc_xlsx.value.http_status == 413
+    assert "3 lignes" in exc_xlsx.value.message

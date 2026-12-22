@@ -36,6 +36,7 @@ class Settings(BaseSettings):
     free_preview_limit: int = 100
     sse_poll_interval_seconds: float = 0.5
     max_upload_bytes: int = 25 * 1024 * 1024
+    max_csv_rows: int = 50_000
     max_logo_bytes: int = 2 * 1024 * 1024
     max_pdf_bytes: int = 10 * 1024 * 1024
     max_pdf_pages: int = 20

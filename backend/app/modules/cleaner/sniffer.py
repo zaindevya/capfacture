@@ -15,6 +15,8 @@ import fastexcel
 import polars as pl
 from charset_normalizer import from_bytes
 
+from app.config import settings
+
 MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024
 SUPPORTED_EXTENSIONS = frozenset({".csv", ".xlsx", ".xls"})
 CANDIDATE_DELIMITERS: tuple[str, ...] = (";", ",", "\t", "|")
@@ -38,6 +40,17 @@ class FileTooLargeError(IngestionError):
         super().__init__(
             "Le fichier dépasse la taille maximale autorisée de 25 Mo.",
             http_status=400,
+        )
+
+
+class TooManyRowsError(IngestionError):
+    """Raised when an uploaded CSV/Excel file exceeds the maximum allowed row count."""
+
+    def __init__(self, max_rows: int) -> None:
+        formatted = f"{max_rows:,}".replace(",", " ")
+        super().__init__(
+            f"Le fichier dépasse la limite autorisée de {formatted} lignes.",
+            http_status=413,
         )
 
 
@@ -272,7 +285,12 @@ def _clean_excel_string_columns(df: pl.DataFrame) -> pl.DataFrame:
     return df.with_columns(exprs)
 
 
-def ingest_file(data: bytes, filename: str) -> IngestionResult:
+def ingest_file(
+    data: bytes,
+    filename: str,
+    *,
+    max_rows: int | None = None,
+) -> IngestionResult:
     """Ingest a .csv, .xlsx, or .xls file (<= 25 MB) into an all-string Polars DataFrame."""
     if not data:
         raise IngestionError("Le fichier fourni est vide.")
@@ -283,6 +301,8 @@ def ingest_file(data: bytes, filename: str) -> IngestionResult:
     ext = Path(filename).suffix.lower()
     if ext not in SUPPORTED_EXTENSIONS:
         raise UnsupportedFileFormatError()
+
+    effective_max_rows = settings.max_csv_rows if max_rows is None else max_rows
 
     if ext == ".csv":
         encoding = detect_encoding(data)
@@ -300,6 +320,9 @@ def ingest_file(data: bytes, filename: str) -> IngestionResult:
             raise IngestionError(
                 "Impossible de lire le fichier CSV. Vérifiez le format des colonnes."
             ) from exc
+
+        if df.height > effective_max_rows:
+            raise TooManyRowsError(effective_max_rows)
 
         mapping = map_columns(df.columns)
         return IngestionResult(
@@ -321,6 +344,9 @@ def ingest_file(data: bytes, filename: str) -> IngestionResult:
         raise IngestionError(
             "Impossible de lire le fichier Excel. Vérifiez que le classeur n'est pas corrompu."
         ) from exc
+
+    if df.height > effective_max_rows:
+        raise TooManyRowsError(effective_max_rows)
 
     mapping = map_columns(df.columns)
     return IngestionResult(

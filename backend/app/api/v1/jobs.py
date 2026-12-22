@@ -50,7 +50,7 @@ from app.modules.cleaner.pipeline import prepare_local_rows
 from app.modules.cleaner.presets import PRESET_NAMES, export_preset_csv, export_preset_xlsx
 from app.modules.cleaner.sniffer import IngestionError, ingest_file
 from app.storage.s3 import S3StorageClient
-from app.worker.app import procrastinate_app
+from app.worker.app import with_procrastinate_app
 from app.worker.tasks import defer_enrich_csv_job, purge_job_data
 
 
@@ -77,8 +77,7 @@ def get_s3_client() -> S3StorageClient:
 
 
 async def _default_enqueue(job_id: str) -> None:
-    async with procrastinate_app.open_async():
-        await defer_enrich_csv_job(job_id)
+    await with_procrastinate_app(lambda: defer_enrich_csv_job(job_id))
 
 
 def get_enqueue_fn() -> EnqueueFn:

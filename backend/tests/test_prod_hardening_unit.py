@@ -713,3 +713,34 @@ async def test_pme_workspace_blocked_from_cabinet_only_endpoints() -> None:
         assert r_brand.status_code == 403
     finally:
         app.dependency_overrides.clear()
+
+
+@pytest.mark.swe("SWE-WRK-001")
+async def test_with_procrastinate_app_reuses_open_pool(monkeypatch: pytest.MonkeyPatch) -> None:
+    """with_procrastinate_app skips open_async() when the connector pool is already open."""
+    from contextlib import asynccontextmanager
+
+    from app.worker import app as worker_app
+
+    open_calls = 0
+
+    @asynccontextmanager
+    async def _fake_open_async() -> AsyncIterator[None]:
+        nonlocal open_calls
+        open_calls += 1
+        yield
+
+    monkeypatch.setattr(worker_app.procrastinate_app, "open_async", _fake_open_async)
+
+    async def _return_ok() -> str:
+        return "ok"
+
+    # When pool is open, open_async() must not be called.
+    monkeypatch.setattr(worker_app.procrastinate_app.connector, "_async_pool", object())
+    assert await worker_app.with_procrastinate_app(_return_ok) == "ok"
+    assert open_calls == 0
+
+    # When pool is closed (None -> AppNotOpen), open_async() is used transiently.
+    monkeypatch.setattr(worker_app.procrastinate_app.connector, "_async_pool", None)
+    assert await worker_app.with_procrastinate_app(_return_ok) == "ok"
+    assert open_calls == 1

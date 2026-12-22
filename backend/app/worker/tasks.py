@@ -215,7 +215,7 @@ async def run_enrich_csv_job(
                     r.row_index not in attempted and _needs_dinum_lookup(r) for r in all_rows
                 )
                 if job.is_unlocked and has_pending:
-                    await session.commit()  # release the row lock, then process rows 15..N
+                    await session.commit()  # release the row lock, then process remaining rows
                     continue
 
                 job.summary_stats = compute_summary_stats(all_rows)

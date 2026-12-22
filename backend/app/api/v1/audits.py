@@ -28,7 +28,7 @@ from app.db.models import AuditReport, ClientFolder, Job, Workspace
 from app.db.session import get_db
 from app.modules.auditor.extractor import PdfValidationError, validate_pdf_bytes
 from app.storage.s3 import S3StorageClient
-from app.worker.app import procrastinate_app
+from app.worker.app import with_procrastinate_app
 from app.worker.tasks import defer_audit_pdf_job
 
 router = APIRouter(prefix="/api/v1/jobs", tags=["audits"])
@@ -42,8 +42,7 @@ def get_s3_client() -> S3StorageClient:
 
 
 async def _default_audit_enqueue(job_id: str) -> None:
-    async with procrastinate_app.open_async():
-        await defer_audit_pdf_job(job_id)
+    await with_procrastinate_app(lambda: defer_audit_pdf_job(job_id))
 
 
 def get_audit_enqueue_fn() -> AuditEnqueueFn:

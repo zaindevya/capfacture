@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
@@ -18,8 +19,17 @@ from app.api.v1.facturx import router as facturx_router
 from app.api.v1.jobs import router as jobs_router
 from app.config import settings
 from app.db.session import get_db
+from app.worker.app import procrastinate_app
 
-app = FastAPI(title="TiersCheck API", version="0.1.0")
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    """Keep the Procrastinate connection pool open for the API process lifetime."""
+    async with procrastinate_app.open_async():
+        yield
+
+
+app = FastAPI(title="TiersCheck API", version="0.1.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[o.strip() for o in settings.frontend_origin.split(",") if o.strip()],
