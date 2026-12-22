@@ -155,10 +155,10 @@ async def run_enrich_csv_job(
     session_factory: async_sessionmaker[AsyncSession] = async_session_factory,
     dinum_client: DinumClient | None = None,
 ) -> None:
-    """Enrich CSV job rows via DINUM (capped to 15 rows when locked; full when unlocked).
+    """Enrich CSV job rows via DINUM (capped to 100 rows when locked; full when unlocked).
 
     The run is idempotent and race-safe against the Stripe webhook: if the job gets unlocked
-    while a free-tier pass is running, the same run keeps enriching rows ``15..N`` instead of
+    while a free-tier pass is running, the same run keeps enriching rows ``100..N`` instead of
     overwriting the unlocked job with ``PARTIAL_FREE``.
     """
     started = time.perf_counter()
@@ -219,7 +219,8 @@ async def run_enrich_csv_job(
                     continue
 
                 job.summary_stats = compute_summary_stats(all_rows)
-                if job.is_unlocked:
+                if job.is_unlocked or job.total_rows <= settings.free_preview_limit:
+                    job.is_unlocked = True
                     job.status = "COMPLETED"
                     job.progress_pct = 100
                 else:

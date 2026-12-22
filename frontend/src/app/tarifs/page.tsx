@@ -3,12 +3,13 @@ import Link from "next/link";
 import { Building2, Check, FileSpreadsheet, Lock, Sparkles } from "lucide-react";
 
 import { CabinetCheckoutButton } from "@/components/cabinet-checkout-button";
+import { PmeCheckoutButton } from "@/components/pme-checkout-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 export const metadata: Metadata = {
-  title: "Tarifs — Déblocage à l'acte & Pack Cabinet",
+  title: "Tarifs — Gratuit TPE, Pass PME & Pack Cabinet",
 };
 
 export default function TarifsPage() {
@@ -22,22 +23,22 @@ export default function TarifsPage() {
           Préparez votre conformité 2027 à coût maîtrisé
         </h1>
         <p className="mt-3 text-base text-slate-600">
-          Testez gratuitement sur 15 lignes et 1 facture PDF, puis débloquez vos fichiers à
-          l&apos;acte ou équipez votre cabinet d&apos;expertise comptable jusqu&apos;au{" "}
+          Gratuit jusqu&apos;à 100&nbsp;clients pour les TPE, puis un paiement unique sans
+          abonnement pour votre PME ou votre cabinet d&apos;expertise comptable jusqu&apos;au{" "}
           31&nbsp;octobre&nbsp;2027.
         </p>
       </div>
 
       <div className="mt-10 grid gap-6 lg:grid-cols-3">
-        {/* Aperçu gratuit */}
+        {/* Gratuit TPE */}
         <Card className="flex flex-col border-slate-200 bg-white">
           <CardHeader>
             <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
               <Sparkles className="h-5 w-5" aria-hidden="true" />
             </div>
-            <CardTitle className="text-xl">Aperçu gratuit</CardTitle>
+            <CardTitle className="text-xl">Gratuit TPE</CardTitle>
             <CardDescription>
-              Pour tester la qualité de vos données avant tout paiement.
+              Nettoyage complet et export pour les TPE et commerces locaux.
             </CardDescription>
             <div className="pt-3">
               <span className="tabular-nums text-3xl font-bold text-slate-900">0&nbsp;€</span>
@@ -48,15 +49,18 @@ export default function TarifsPage() {
             <ul className="space-y-2.5 text-sm text-slate-700">
               <li className="flex items-start gap-2">
                 <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
+                <span>
+                  Nettoyage complet + export CSV/Excel &amp; Chorus Pro jusqu&apos;à{" "}
+                  <strong>100&nbsp;clients</strong>
+                </span>
+              </li>
+              <li className="flex items-start gap-2">
+                <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
                 <span>Contrôles locaux sur 100&nbsp;% des lignes (Luhn, La Poste, TVA)</span>
               </li>
               <li className="flex items-start gap-2">
                 <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
-                <span>Enrichissement SIRENE sur les 15 premières lignes</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
-                <span>1 audit complet de facture PDF (mentions 2027)</span>
+                <span>1&nbsp;audit PDF 2027 (mentions obligatoires)</span>
               </li>
               <li className="flex items-start gap-2">
                 <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
@@ -64,49 +68,57 @@ export default function TarifsPage() {
               </li>
             </ul>
             <Button asChild variant="outline" className="w-full">
-              <Link href="/">Tester un fichier gratuitement</Link>
+              <Link href="/">Tester gratuitement (≤ 100 clients)</Link>
             </Button>
           </CardContent>
         </Card>
 
-        {/* Déblocage Fichier TPE/PME */}
+        {/* Pass PME */}
         <Card className="flex flex-col border-slate-200 bg-white">
           <CardHeader>
-            <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-lg bg-slate-100 text-slate-800">
-              <FileSpreadsheet className="h-5 w-5" aria-hidden="true" />
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-100 text-slate-800">
+                <FileSpreadsheet className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <Badge variant="default">Jusqu&apos;au 31/10/2027</Badge>
             </div>
-            <CardTitle className="text-xl">Déblocage Fichier TPE/PME</CardTitle>
-            <CardDescription>Paiement unique à l&apos;acte, par fichier importé.</CardDescription>
+            <CardTitle className="text-xl">Pass PME</CardTitle>
+            <CardDescription>
+              Paiement unique pour 1 entreprise, sans abonnement.
+            </CardDescription>
             <div className="pt-3">
-              <span className="tabular-nums text-3xl font-bold text-slate-900">79&nbsp;€&nbsp;HT</span>
-              <span className="ml-1.5 text-sm text-slate-600">/ fichier</span>
+              <span className="tabular-nums text-3xl font-bold text-slate-900">49&nbsp;€&nbsp;HT</span>
+              <span className="ml-1.5 text-sm text-slate-600">paiement unique</span>
             </div>
           </CardHeader>
           <CardContent className="flex flex-1 flex-col justify-between space-y-6">
             <ul className="space-y-2.5 text-sm text-slate-700">
               <li className="flex items-start gap-2">
                 <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
-                <span>Enrichissement SIRENE complet (lignes 16 à N, jusqu&apos;à 25&nbsp;Mo)</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
-                <span>Export complet CSV et Excel (.xlsx) nettoyé</span>
+                <span>
+                  <strong>Fichiers clients illimités</strong> (jusqu&apos;à 25&nbsp;Mo,
+                  ré-imports inclus)
+                </span>
               </li>
               <li className="flex items-start gap-2">
                 <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
                 <span>
-                  Pont Annuaire PPF : lots .txt Chorus Pro (≤&nbsp;5&nbsp;000&nbsp;SIREN /
+                  Pont Annuaire Chorus Pro illimité (.txt ≤&nbsp;5&nbsp;000&nbsp;SIREN /
                   ≤&nbsp;900&nbsp;Ko)
                 </span>
               </li>
               <li className="flex items-start gap-2">
                 <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
-                <span>Réimportation des statuts PA depuis Chorus Pro</span>
+                <span>
+                  <strong>10&nbsp;audits de factures PDF</strong> inclus (mentions 2027)
+                </span>
+              </li>
+              <li className="flex items-start gap-2">
+                <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
+                <span>Valable jusqu&apos;au 31&nbsp;octobre&nbsp;2027 pour 1 entreprise</span>
               </li>
             </ul>
-            <Button asChild variant="default" className="w-full">
-              <Link href="/">Importer un fichier à nettoyer</Link>
-            </Button>
+            <PmeCheckoutButton />
           </CardContent>
         </Card>
 

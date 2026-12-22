@@ -13,7 +13,7 @@
 | **1. Nettoyage fichiers clients (M1/M2)** | Assainissement CSV/Excel, vérification SIRENE et préparation lots Annuaire PPF | Exécution du service (Art. 6.1.b) | Raison sociale, SIREN/SIRET, TVA, adresse professionnelle | **24 heures maximum** (purge auto double couche + suppression 1 clic) |
 | **2. Audit de factures PDF (M3/M4)** | Contrôle des mentions obligatoires 2027 et validation Factur-X 1.10 | Exécution du service (Art. 6.1.b) | Contenu du spécimen PDF (texte/image) | **24 heures maximum** (zéro rétention Vertex AI EU) |
 | **3. Espace Cabinet & Marque blanche (M5)** | Authentification par lien magique, dossiers isolés, logo cabinet | Exécution du service (Art. 6.1.b) | E-mail professionnel, nom du cabinet, logo PNG/JPEG | Durée de validité du Pack Cabinet (jusqu'au 31/10/2027) ou suppression sur demande |
-| **4. Facturation B2B (Stripe)** | Encaissement à l'acte (79 € HT) et Pack Cabinet (299 € HT), gestion TVA | Obligation légale comptable (Art. 6.1.c) | Identité de facturation, TVA, justificatifs Stripe | **10 ans** (obligations comptables françaises, hébergé chez Stripe) |
+| **4. Facturation B2B (Stripe)** | Souscription Pass PME (49 € HT) et Pack Cabinet (299 € HT), gestion TVA | Obligation légale comptable (Art. 6.1.c) | Identité de facturation, TVA, justificatifs Stripe | **10 ans** (obligations comptables françaises, hébergé chez Stripe) |
 
 ---
 

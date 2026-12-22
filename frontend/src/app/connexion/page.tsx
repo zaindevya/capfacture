@@ -44,7 +44,7 @@ export default function ConnexionPage() {
     <div className="mx-auto max-w-md px-4 py-12 sm:px-6">
       <Card>
         <CardHeader>
-          <CardTitle className="text-xl">Espace Cabinet</CardTitle>
+          <CardTitle className="text-xl">Connexion — Pass PME &amp; Espace Cabinet</CardTitle>
           <CardDescription>
             Connexion sans mot de passe par lien magique (valable 15 minutes).
           </CardDescription>

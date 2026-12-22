@@ -190,7 +190,7 @@ export function CsvDropzone() {
           </span>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1">
             <Sparkles className="h-3.5 w-3.5 text-blue-700" aria-hidden="true" />
-            Aperçu gratuit 15 lignes · Sans compte
+            Gratuit jusqu&apos;à 100 clients · Sans compte
           </span>
         </div>
       </div>

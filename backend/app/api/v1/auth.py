@@ -5,12 +5,13 @@ from __future__ import annotations
 import logging
 import re
 import secrets
+import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, field_validator
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
@@ -25,7 +26,7 @@ from app.core.security import (
     require_auth,
     set_access_cookie,
 )
-from app.db.models import MagicLink, User, Workspace
+from app.db.models import Job, MagicLink, User, Workspace
 from app.db.session import get_db
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
@@ -61,7 +62,29 @@ class VerifyMagicLinkRequest(BaseModel):
         return stripped
 
 
-def _serialize_auth_context(auth: AuthContext) -> dict[str, Any]:
+async def _count_workspace_live_pdf_audits(
+    db: AsyncSession,
+    workspace_id: uuid.UUID,
+) -> int:
+    """Count live (non-failed, unexpired) PDF audit jobs for a workspace."""
+    stmt = select(func.count(Job.id)).where(
+        Job.workspace_id == workspace_id,
+        Job.job_type == "PDF_AUDIT",
+        Job.status.in_(("PENDING", "RUNNING", "COMPLETED")),
+        Job.expires_at > datetime.now(UTC),
+    )
+    return int((await db.execute(stmt)).scalar_one() or 0)
+
+
+def _serialize_auth_context(auth: AuthContext, *, pdf_audits_used: int = 0) -> dict[str, Any]:
+    pdf_audits_limit: int | None
+    if auth.is_cabinet_active:
+        pdf_audits_limit = None
+    elif auth.is_pme_active:
+        pdf_audits_limit = settings.pme_pdf_audit_limit
+    else:
+        pdf_audits_limit = 1
+
     return {
         "user": {
             "id": str(auth.user.id),
@@ -74,7 +97,11 @@ def _serialize_auth_context(auth: AuthContext) -> dict[str, Any]:
             "expires_at": auth.workspace.expires_at.isoformat()
             if auth.workspace.expires_at
             else None,
+            "is_pme_active": auth.is_pme_active,
             "is_cabinet_active": auth.is_cabinet_active,
+            "has_paid_pass": auth.has_paid_pass,
+            "pdf_audits_used": pdf_audits_used,
+            "pdf_audits_limit": pdf_audits_limit,
             "has_logo": auth.workspace.logo_s3_key is not None,
         },
     }
@@ -184,13 +211,19 @@ async def verify_magic_link(
         module="auth",
         workspace_id=str(workspace.id),
     )
-    return _serialize_auth_context(AuthContext(user=user, workspace=workspace))
+    auth = AuthContext(user=user, workspace=workspace)
+    pdf_audits_used = await _count_workspace_live_pdf_audits(db, workspace.id)
+    return _serialize_auth_context(auth, pdf_audits_used=pdf_audits_used)
 
 
 @router.get("/me", status_code=200)
-async def get_me(auth: Annotated[AuthContext, Depends(require_auth)]) -> dict[str, Any]:
+async def get_me(
+    auth: Annotated[AuthContext, Depends(require_auth)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> dict[str, Any]:
     """Return the authenticated user and workspace summary."""
-    return _serialize_auth_context(auth)
+    pdf_audits_used = await _count_workspace_live_pdf_audits(db, auth.workspace.id)
+    return _serialize_auth_context(auth, pdf_audits_used=pdf_audits_used)
 
 
 @router.post("/logout", status_code=200)

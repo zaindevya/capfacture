@@ -146,11 +146,12 @@ async def test_dinum_unavailable_rows_stay_retryable() -> None:
     flags = [bool((r.enriched_data or {}).get("dinum_enriched")) for r in rows]
     assert flags == [True, False, True, False]
     assert rows[1].status == "DINUM_UNAVAILABLE" and rows[3].status == "DINUM_UNAVAILABLE"
-    assert job.status == "PARTIAL_FREE"  # still locked, 4 <= 15 rows
+    assert job.status == "COMPLETED"  # <= 100 rows auto-completes & unlocks
+    assert job.is_unlocked is True
 
-    # Retry pass (e.g. the paid pass) only re-attempts the two unavailable rows.
-    job.is_unlocked = True
+    # Retry pass only re-attempts the two unavailable rows.
     healthy = _FakeDinum()
+    job.status = "RUNNING"
     await run_enrich_csv_job(str(job.id), session_factory=_factory(session), dinum_client=healthy)  # type: ignore[arg-type]
     assert healthy.calls == 2
     assert all((r.enriched_data or {}).get("dinum_enriched") for r in rows)
@@ -174,9 +175,9 @@ async def test_unavailable_rows_do_not_loop_forever_when_unlocked() -> None:
 
 @pytest.mark.swe("SWE-WRK-001")
 async def test_stale_free_run_does_not_overwrite_unlocked_job() -> None:
-    """Job unlocked mid-run: the same run enriches rows 15..N and ends COMPLETED."""
-    job = _job(total=20)
-    rows = _rows(job, 20)
+    """Job unlocked mid-run: the same run enriches rows 100..N and ends COMPLETED."""
+    job = _job(total=105)
+    rows = _rows(job, 105)
     session = _FakeSession(job, rows, unlock_on_reload=True)
     dinum = _FakeDinum()
 
@@ -185,24 +186,24 @@ async def test_stale_free_run_does_not_overwrite_unlocked_job() -> None:
     assert job.is_unlocked is True
     assert job.status == "COMPLETED"  # never downgraded to PARTIAL_FREE
     assert job.progress_pct == 100
-    assert dinum.calls == 20
+    assert dinum.calls == 105
     assert all((r.enriched_data or {}).get("dinum_enriched") for r in rows)
     assert session.reloads == 2  # first re-read saw the unlock, second finalized
 
 
 @pytest.mark.swe("SWE-WRK-001")
 async def test_locked_job_still_stops_at_partial_free() -> None:
-    """Without unlock, enrichment stays capped at the first 15 rows -> PARTIAL_FREE."""
-    job = _job(total=20)
-    rows = _rows(job, 20)
+    """Without unlock and > 100 rows, enrichment stops at the first 100 rows -> PARTIAL_FREE."""
+    job = _job(total=105)
+    rows = _rows(job, 105)
     session = _FakeSession(job, rows)
     dinum = _FakeDinum()
 
     await run_enrich_csv_job(str(job.id), session_factory=_factory(session), dinum_client=dinum)  # type: ignore[arg-type]
 
     assert job.status == "PARTIAL_FREE"
-    assert dinum.calls == 15
-    assert not any((r.enriched_data or {}).get("dinum_enriched") for r in rows[15:])
+    assert dinum.calls == 100
+    assert not any((r.enriched_data or {}).get("dinum_enriched") for r in rows[100:])
 
 
 # ---------------------------------------------------------------------------

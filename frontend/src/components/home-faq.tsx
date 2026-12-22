@@ -19,7 +19,7 @@ const FAQ_ITEMS: FaqItem[] = [
   {
     question: "Est-ce vraiment gratuit pour tester ? Y a-t-il un abonnement caché ?",
     answer:
-      "Oui, vous pouvez tester gratuitement sur les 15 premières lignes de votre fichier, réaliser 1 audit complet de facture PDF et générer un spécimen Factur-X sans créer de compte ni saisir de carte bancaire. Ensuite, vous ne payez qu'à l'acte (79 € HT par fichier) ou via le Pack Cabinet (299 € HT sans reconduction).",
+      "Oui. Jusqu'à 100 clients, le nettoyage et l'export complet (CSV, Excel et Chorus Pro) sont 100 % gratuits, sans compte ni carte bancaire, avec 1 audit de facture PDF et la validation Factur-X inclus. Au-delà de 100 clients, vous pouvez activer le Pass PME (49 € HT en paiement unique pour des fichiers illimités et 10 audits PDF jusqu'au 31/10/2027) ou le Pack Cabinet (299 € HT sans reconduction).",
   },
   {
     question: "CapFacture est-il une Plateforme Agréée (PA / ex-PDP) ?",

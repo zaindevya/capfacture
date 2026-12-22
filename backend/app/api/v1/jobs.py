@@ -28,7 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.config import settings
 from app.core.logging import log_event
-from app.core.rate_limit import limit_uploads_per_ip
+from app.core.rate_limit import client_ip, enforce_rate_limit
 from app.core.security import (
     AuthContext,
     create_signed_anon_token,
@@ -90,11 +90,7 @@ def get_session_factory() -> async_sessionmaker[AsyncSession]:
     return async_session_factory
 
 
-@router.post(
-    "/csv",
-    status_code=202,
-    dependencies=[Depends(limit_uploads_per_ip("csv_upload"))],
-)
+@router.post("/csv", status_code=202)
 async def upload_csv_job(
     request: Request,
     response: Response,
@@ -107,6 +103,21 @@ async def upload_csv_job(
 ) -> dict[str, str]:
     """Ingest CSV/Excel, run 100% local checks, store in S3, and enqueue DINUM enrichment."""
     started = time.perf_counter()
+
+    if auth is not None and auth.has_paid_pass:
+        enforce_rate_limit(
+            "csv_upload_paid",
+            client_ip(request),
+            limit=settings.rate_limit_upload_per_ip,
+            window_seconds=settings.rate_limit_window_seconds,
+        )
+    else:
+        enforce_rate_limit(
+            "csv_upload_free",
+            client_ip(request),
+            limit=settings.rate_limit_free_csv_per_ip,
+            window_seconds=settings.rate_limit_free_csv_window_seconds,
+        )
 
     if client_folder_id is not None:
         if auth is None:
@@ -142,18 +153,20 @@ async def upload_csv_job(
         content_type=file.content_type or "application/octet-stream",
     )
 
+    is_small_free = len(prepared_rows) <= settings.free_preview_limit
+
     if auth is not None:
         workspace_id = auth.workspace.id
         anon_token = None
         is_new_token = False
-        is_unlocked = auth.is_cabinet_active
+        is_unlocked = auth.has_paid_pass or is_small_free
     else:
         workspace_id = None
         anon_token = get_valid_anon_token_from_request(request)
         is_new_token = anon_token is None
         if anon_token is None:
             anon_token = create_signed_anon_token()
-        is_unlocked = False
+        is_unlocked = is_small_free
 
     job = Job(
         id=job_id,
@@ -274,7 +287,7 @@ async def preview_job(
     db: Annotated[AsyncSession, Depends(get_db)],
     auth: Annotated[AuthContext | None, Depends(get_optional_auth)],
 ) -> dict[str, Any]:
-    """Return summary_stats and rows (strictly capped to first 15 rows when locked)."""
+    """Return summary_stats and rows (strictly capped to first 100 rows when locked)."""
     anon_token = get_valid_anon_token_from_request(request)
     workspace_id = auth.workspace.id if auth is not None else None
     job = await get_owned_job(job_id, db, anon_token, workspace_id=workspace_id)

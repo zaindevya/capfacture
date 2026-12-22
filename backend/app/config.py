@@ -33,7 +33,7 @@ class Settings(BaseSettings):
     smtp_use_tls: bool = False
     brevo_api_key: str = ""
     brevo_api_url: str = "https://api.brevo.com/v3/smtp/email"
-    free_preview_limit: int = 15
+    free_preview_limit: int = 100
     sse_poll_interval_seconds: float = 0.5
     max_upload_bytes: int = 25 * 1024 * 1024
     max_logo_bytes: int = 2 * 1024 * 1024
@@ -46,8 +46,9 @@ class Settings(BaseSettings):
     llm_timeout_seconds: float = 30.0
     stripe_secret_key: str = ""
     stripe_webhook_secret: str = ""
-    stripe_price_sme_unlock: str = ""
+    stripe_price_pme_pass: str = ""
     stripe_price_cabinet_pass: str = ""
+    pme_pdf_audit_limit: int = 10
     stripe_success_url: str = ""
     stripe_cancel_url: str = ""
     cabinet_pass_expiry: str = "2027-10-31T23:59:59Z"
@@ -59,6 +60,8 @@ class Settings(BaseSettings):
     rate_limit_pdf_audit_per_ip: int = 3
     rate_limit_pdf_audit_window_seconds: int = 3600
     rate_limit_upload_per_ip: int = 20
+    rate_limit_free_csv_per_ip: int = 5
+    rate_limit_free_csv_window_seconds: int = 24 * 3600
 
     @model_validator(mode="after")
     def _reject_insecure_production_config(self) -> "Settings":

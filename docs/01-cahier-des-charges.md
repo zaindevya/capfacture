@@ -21,7 +21,7 @@
 | Version | Date | Auteur | Modifications |
 | :--- | :--- | :--- | :--- |
 | 1.0 | 19/12/2026 | Zain | Rédaction initiale complète du Cahier des Charges CapFacture et du référentiel `SYS-*`. |
-| 1.1 | 19/12/2026 | Zain | Alignement tarifaire (79 € HT / 299 € HT), ajout de la purge immédiate en 1 clic et des modes démo sans exposition de données. |
+| 1.1 | 19/12/2026 | Zain | Alignement tarifaire (49 € HT / 299 € HT), ajout de la purge immédiate en 1 clic et des modes démo sans exposition de données. |
 
 ---
 
@@ -76,8 +76,8 @@ Sont explicitement exclus de la version 1 :
 - **Profil** : Entreprise de 1 à 50 salariés facturant sous Word, Excel ou un logiciel non encore raccordé à une PA. Souhaite être prête avant le 1er septembre 2027 sans projet informatique complexe.
 - **Parcours clé (« Cheval de Troie » en libre-service)** :
   1. Importe son fichier clients (CSV/Excel) ou un spécimen de facture PDF sans création de compte.
-  2. Obtient un diagnostic gratuit immédiat sur les **15 premières lignes** du fichier clients ou **1 audit PDF gratuit**.
-  3. Débloque l'intégralité du fichier nettoyé, le lot d'export Annuaire PPF et le rapport complet via un **paiement unique (79 € HT)**.
+  2. Bénéficie gratuitement du nettoyage complet et de l'export (CSV/Excel & Chorus Pro) jusqu'à **100 clients**, ou réalise **1 audit PDF gratuit**.
+  3. Au-delà de 100 clients, active le **Pass PME (49 € HT, paiement unique valable jusqu'au 31 octobre 2027)** pour des **fichiers clients illimités** et **10 audits de factures PDF** (ou le Pack Cabinet pour des audits illimités en marque blanche).
 
 ### Persona B : Collaborateur ou Associé en Cabinet d'Expertise Comptable
 - **Profil** : Cabinet gérant 30 à 300 dossiers TPE/PME. Cherche un outil industrialisé pour auditer et assainir les portefeuilles clients avant l'été 2027, tout en valorisant son accompagnement.
@@ -105,8 +105,8 @@ Sont explicitement exclus de la version 1 :
 | `SYS-FUNC-009` | `MUST` | A, B | **M3 — Restitution visuelle & recommandations :** Le système doit restituer un score de conformité par critère (Vert / Ambre / Rouge) accompagné d'explications et de recommandations actionnables en français clair. | Rend le diagnostic immédiatement compréhensible par un non-juriste. |
 | `SYS-FUNC-010` | `SHOULD` | A, B | **M4 — Génération Factur-X 1.10 :** Le système doit générer une facture de test conforme au format **Factur-X 1.10** (PDF/A-3 intégrant un XML UN/CEFACT CII au profil `EN 16931`) à partir de données structurées. | Fournit un exemple concret et exploitable de facture électronique conforme. |
 | `SYS-FUNC-011` | `SHOULD` | A, B | **M4 — Validation Factur-X & traduction française :** Le système doit valider un fichier Factur-X existant (conteneur, schéma XSD et règles métier françaises) et traduire chaque erreur technique en français clair. | Permet aux utilisateurs de vérifier leurs propres exports sans lire de XML. |
-| `SYS-FUNC-012` | `MUST` | A | **M5 — Aperçu gratuit sans compte & démo sans exposition :** Le système doit offrir un aperçu gratuit immédiat limité aux **15 premières lignes** du fichier clients nettoyé et à **1 audit de spécimen PDF** sans création de compte, ainsi que des parcours de démonstration sur données fictives (fichier exemple et exemple d'audit PDF). | Réduit la friction d'acquisition (« Cheval de Troie ») et rassure avant tout import réel. |
-| `SYS-FUNC-013` | `MUST` | A | **M5 — Déblocage à l'acte (TPE/PME) :** Le système doit débloquer le téléchargement intégral des fichiers nettoyés et rapports complets après un paiement unique (**79 € HT**). | Monétise la valeur complète pour les TPE/PME ponctuelles. |
+| `SYS-FUNC-012` | `MUST` | A | **M5 — Gratuit TPE sans compte & démo sans exposition :** Le système doit offrir le nettoyage complet et l'export (CSV/Excel & Chorus Pro) gratuitement sans création de compte jusqu'à **100 clients** par fichier (au-delà, aperçu des 100 premières lignes enrichies), **1 audit de spécimen PDF**, ainsi que des parcours de démonstration sur données fictives (fichier exemple et exemple d'audit PDF). | Réduit la friction d'acquisition (« Cheval de Troie ») pour les TPE/commerces locaux et rassure avant tout import réel. |
+| `SYS-FUNC-013` | `MUST` | A | **M5 — Pass PME (paiement unique espace entreprise) :** Le système doit proposer un **Pass PME** (**49 € HT**, paiement unique valable jusqu'au 31 octobre 2027 pour une entreprise) débloquant les fichiers clients illimités (ré-imports inclus), l'export Annuaire PPF illimité et **10 audits de factures PDF**. | Monétise la conformité 2027 des PME sans abonnement récurrent ni facturation punitive au fichier. |
 | `SYS-FUNC-014` | `SHOULD` | B | **M5 — Espace Cabinet & Marque blanche :** Le système doit permettre aux cabinets titulaires d'un **Cabinet Pack** (**299 € HT**, valable jusqu'au 31 octobre 2027) de gérer des dossiers clients isolés et d'exporter des rapports d'audit PDF en marque blanche (logo et nom du cabinet). | Permet aux cabinets d'industrialiser et de valoriser leur mission de conseil. |
 
 ### 5.2 Exigences Réglementaires & Conformité (`SYS-REG-*`)

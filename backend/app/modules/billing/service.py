@@ -44,7 +44,7 @@ def resolve_cabinet_pass_expiry(raw: str, now: datetime | None = None) -> dateti
 
 
 def build_checkout_urls(
-    plan: Literal["SME_UNLOCK", "CABINET_PASS"],
+    plan: Literal["PME_PASS", "CABINET_PASS"],
     job_id: uuid.UUID | None,
 ) -> tuple[str, str]:
     """Build Stripe Checkout success and cancel URLs for the requested plan."""
@@ -52,26 +52,31 @@ def build_checkout_urls(
     configured_success = settings.stripe_success_url.strip()
     configured_cancel = settings.stripe_cancel_url.strip()
 
-    if plan == "SME_UNLOCK":
-        job_id_str = str(job_id) if job_id is not None else ""
-        if configured_success:
-            success_url = (
-                configured_success.format(job_id=job_id_str)
-                if "{job_id}" in configured_success
-                else configured_success
-            )
-        else:
-            success_url = f"{frontend_base}/jobs/{job_id_str}?payment=success"
+    if job_id is not None:
+        job_id_str = str(job_id)
+        success_url = (
+            configured_success.format(job_id=job_id_str)
+            if configured_success and "{job_id}" in configured_success
+            else f"{frontend_base}/jobs/{job_id_str}?payment=success"
+        )
+        cancel_url = (
+            configured_cancel.format(job_id=job_id_str)
+            if configured_cancel and "{job_id}" in configured_cancel
+            else f"{frontend_base}/jobs/{job_id_str}?payment=cancel"
+        )
+        return success_url, cancel_url
 
-        if configured_cancel:
-            cancel_url = (
-                configured_cancel.format(job_id=job_id_str)
-                if "{job_id}" in configured_cancel
-                else configured_cancel
-            )
-        else:
-            cancel_url = f"{frontend_base}/jobs/{job_id_str}?payment=cancel"
-
+    if plan == "PME_PASS":
+        success_url = (
+            configured_success
+            if configured_success and "{job_id}" not in configured_success
+            else f"{frontend_base}/tarifs?payment=success&plan=pme"
+        )
+        cancel_url = (
+            configured_cancel
+            if configured_cancel and "{job_id}" not in configured_cancel
+            else f"{frontend_base}/tarifs?payment=cancel"
+        )
         return success_url, cancel_url
 
     success_url = (

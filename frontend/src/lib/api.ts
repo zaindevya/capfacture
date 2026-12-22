@@ -286,7 +286,11 @@ export interface AuthMeResponse {
     name: string;
     pass_tier: string;
     expires_at: string | null;
+    is_pme_active: boolean;
     is_cabinet_active: boolean;
+    has_paid_pass: boolean;
+    pdf_audits_used: number;
+    pdf_audits_limit: number | null;
     has_logo: boolean;
   };
 }
@@ -654,7 +658,7 @@ export async function generateFacturXSpecimen(
   return { blob, filename };
 }
 
-export type BillingPlan = "SME_UNLOCK" | "CABINET_PASS";
+export type BillingPlan = "PME_PASS" | "CABINET_PASS";
 
 export async function createCheckoutSession(
   plan: BillingPlan,
