@@ -1,7 +1,7 @@
 # Production Deployment & Operations Runbook — TiersCheck
 
-**Version:** 1.0  
-**Date:** December 19, 2026  
+**Version:** 1.1  
+**Date:** December 22, 2026  
 **Target Stack:** Scaleway VPS (`fr-par`), Docker Compose (`docker-compose.prod.yml`), Caddy, PostgreSQL 16, Scaleway Object Storage (`fr-par`), Vertex AI EU (`europe-west9`), Stripe, Brevo.
 
 ---
@@ -29,7 +29,8 @@
 ```bash
 cp .env.prod.example .env.prod
 # Fill all REPLACE_WITH_* secrets, strong 64-char ANON_SESSION_SECRET and JWT_SECRET,
-# COOKIE_SECURE=true, APP_ENV=production, and MAX_UPLOAD_BYTES=26214400.
+# COOKIE_SECURE=true, APP_ENV=production, MAX_UPLOAD_BYTES=26214400 (25 MB),
+# MAX_CSV_ROWS=50000 (default), and a descriptive DINUM_USER_AGENT.
 
 docker compose -f docker-compose.prod.yml up -d --build
 ```
@@ -41,8 +42,13 @@ The `migrate` one-shot service automatically runs `alembic upgrade head` and `py
 curl -fsS https://app.tierscheck.fr/health
 # Expected: {"status":"ok","database":"ok"}
 
+curl -fsSI https://app.tierscheck.fr/samples/clients_exemple.csv
+curl -fsSI https://app.tierscheck.fr/sitemap.xml
+curl -fsSI https://app.tierscheck.fr/robots.txt
+# Expected: HTTP 200 on all static sample & SEO assets
+
 docker compose -f docker-compose.prod.yml ps
-# Confirm backend, worker, postgres, caddy, and frontend are healthy/running.
+# Confirm backend, worker (procrastinate healthchecks), postgres, caddy, and frontend are healthy/running.
 ```
 
 ---
@@ -54,11 +60,19 @@ docker compose -f docker-compose.prod.yml ps
 - **DINUM `429` / Outage**: The AIMD token-bucket backs off automatically (`Retry-After`, floor `1.0 req/s`). Rows exceeding 5 retries are marked `DINUM_UNAVAILABLE` without failing the job.
 - **Stale Jobs**: `recover_stale_jobs` runs every 10 minutes and re-enqueues (up to 2 attempts) or fails jobs stuck in `RUNNING` for > 30 minutes.
 - **Zero-PII Logs**: Never enable debug payload logging in production; logs record `job_id`, counts, and timings only.
-- **PostgreSQL Backup**:
+- **PostgreSQL Backup & Restore**:
   ```bash
+  # Backup
   docker exec tierscheck_pg_prod pg_dump -U tierscheck tierscheck | gzip > backup_$(date +%F).sql.gz
+
+  # Restore (verify on a staging DB before touching production)
+  gunzip -c backup_YYYY-MM-DD.sql.gz | docker exec -i tierscheck_pg_prod psql -U tierscheck tierscheck
   ```
-- **Zero-Downtime Update**:
+- **Zero-Downtime Update & Rollback**:
   ```bash
+  # Update
   git pull && docker compose -f docker-compose.prod.yml up -d --build
+
+  # Rollback to a previous tag or commit
+  git checkout <previous-tag-or-sha> && docker compose -f docker-compose.prod.yml up -d --build
   ```

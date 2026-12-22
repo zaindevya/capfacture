@@ -2,6 +2,17 @@
 
 All notable changes to **TiersCheck** (`facture-preflight`) are documented in this file.
 
+## [0.3.0] - 2026-12-22
+### Added
+- **Cabinet-first positioning & local accounting export presets** (`SWE-EXP-001` / `SYS-FUNC-015`): `standard`, `pennylane`, `tiime`, and `sage_cegid` CSV/XLSX export presets (strictly local formatting, formula neutralization, `@` text cells preserving leading zeros).
+- **French SEO hub**: `sitemap.ts`, `robots.ts`, and 4 high-intent landing pages (`/nettoyer-fichier-clients-siren`, `/annuaire-ppf-chorus-pro`, `/audit-mentions-obligatoires-facture-2027`, `/validateur-factur-x-gratuit`).
+- **3-tier flat-rate pricing & TiersCheck rebrand**: Gratuit TPE (`<= 100` rows), Pass PME (`49 € HT`), and Pack Cabinet (`299 € HT`).
+- **Docs v0.3.0 synchronization**: Updated all 9 docs under `docs/` (including GDPR Art. 15–22 rights & ePrivacy cookie section, `50,000`-row cap, `29/29` `SYS-*` and `21/21` `SWE-*` traceability) and regenerated `docs/pdf/*.pdf`.
+
+### Fixed
+- Production Docker packaging copies `public/` static assets (`/samples/clients_exemple.csv`).
+- Reused shared Procrastinate async connection pool and enforced `MAX_CSV_ROWS=50000` (`413` on overflow).
+
 ## [0.2.0] - 2026-12-19
 ### Added
 - Flagship SaaS UI/UX upgrade: `Plus Jakarta Sans` + `JetBrains Mono` typography, custom SVG brand logo & favicon (`icon.svg`), frosted-glass sticky header with responsive mobile hamburger drawer, and 3-column B2B footer.

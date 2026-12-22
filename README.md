@@ -6,15 +6,15 @@ Upstream pre-flight readiness, client-data hygiene, and compliance audit SaaS fo
 
 ## Documentation
 
-- [00-project-overview-en.md](docs/00-project-overview-en.md) — Executive Project Overview (English) · [PDF (v0.2.0)](docs/pdf/00-project-overview-en.pdf)
-- [00-project-overview-fr.md](docs/00-project-overview-fr.md) — Présentation du Projet (Français) · [PDF (v0.2.0)](docs/pdf/00-project-overview-fr.pdf)
-- [01-cahier-des-charges.md](docs/01-cahier-des-charges.md) — Cahier des Charges (French, `SYS-*`) · [PDF (v0.2.0)](docs/pdf/01-cahier-des-charges.pdf)
-- [02-software-requirements.md](docs/02-software-requirements.md) — Software Requirements Specification (English, SMART `SWE-*` + RTM) · [PDF (v0.2.0)](docs/pdf/02-software-requirements.pdf)
-- [03-technical-conception.md](docs/03-technical-conception.md) — Technical Conception Document (English, C4, Mermaid, PostgreSQL DDL, OpenAPI, ADRs) · [PDF (v0.2.0)](docs/pdf/03-technical-conception.pdf)
-- [04-deployment-runbook.md](docs/04-deployment-runbook.md) — Production Deployment & Operations Runbook · [PDF (v0.2.0)](docs/pdf/04-deployment-runbook.pdf)
-- [05-gdpr-compliance-pack.md](docs/05-gdpr-compliance-pack.md) — Dossier de Conformité RGPD & Pré-Lancement Légal (Français) · [PDF (v0.2.0)](docs/pdf/05-gdpr-compliance-pack.pdf)
-- [06-qa-launch-checklist.md](docs/06-qa-launch-checklist.md) — Pre-Launch QA & Compliance Checklist · [PDF (v0.2.0)](docs/pdf/06-qa-launch-checklist.pdf)
-- [07-post-launch-roadmap.md](docs/07-post-launch-roadmap.md) — Post-Launch Roadmap (Phase 2 & 2027+) · [PDF (v0.2.0)](docs/pdf/07-post-launch-roadmap.pdf)
+- [00-project-overview-en.md](docs/00-project-overview-en.md) — Executive Project Overview (English) · [PDF (v0.3.0)](docs/pdf/00-project-overview-en.pdf)
+- [00-project-overview-fr.md](docs/00-project-overview-fr.md) — Présentation du Projet (Français) · [PDF (v0.3.0)](docs/pdf/00-project-overview-fr.pdf)
+- [01-cahier-des-charges.md](docs/01-cahier-des-charges.md) — Cahier des Charges (French, `SYS-*`) · [PDF (v0.3.0)](docs/pdf/01-cahier-des-charges.pdf)
+- [02-software-requirements.md](docs/02-software-requirements.md) — Software Requirements Specification (English, SMART `SWE-*` + RTM) · [PDF (v0.3.0)](docs/pdf/02-software-requirements.pdf)
+- [03-technical-conception.md](docs/03-technical-conception.md) — Technical Conception Document (English, C4, Mermaid, PostgreSQL DDL, OpenAPI, ADRs) · [PDF (v0.3.0)](docs/pdf/03-technical-conception.pdf)
+- [04-deployment-runbook.md](docs/04-deployment-runbook.md) — Production Deployment & Operations Runbook · [PDF (v0.3.0)](docs/pdf/04-deployment-runbook.pdf)
+- [05-gdpr-compliance-pack.md](docs/05-gdpr-compliance-pack.md) — Dossier de Conformité RGPD & Pré-Lancement Légal (Français) · [PDF (v0.3.0)](docs/pdf/05-gdpr-compliance-pack.pdf)
+- [06-qa-launch-checklist.md](docs/06-qa-launch-checklist.md) — Pre-Launch QA & Compliance Checklist · [PDF (v0.3.0)](docs/pdf/06-qa-launch-checklist.pdf)
+- [07-post-launch-roadmap.md](docs/07-post-launch-roadmap.md) — Post-Launch Roadmap (Phase 2 & 2027+) · [PDF (v0.3.0)](docs/pdf/07-post-launch-roadmap.pdf)
 - [CHANGELOG.md](CHANGELOG.md) — Release History
 
 To regenerate all validation PDFs:

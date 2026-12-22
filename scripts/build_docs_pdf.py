@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build publication-grade v0.2.0 validation PDFs from docs/*.md using headless Chrome."""
+"""Build publication-grade v0.3.0 validation PDFs from docs/*.md using headless Chrome."""
 
 from __future__ import annotations
 
@@ -118,7 +118,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       margin-bottom: 8pt;
     }}
     @top-right {{
-      content: "v0.2.0";
+      content: "v0.3.0";
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       font-size: 7.5pt;
       font-weight: 600;
@@ -569,15 +569,15 @@ def build_pdf(doc: dict[str, object], tmp_dir: pathlib.Path) -> None:
         doc_title=doc["title"],
         doc_subtitle=doc["subtitle"],
         lang=doc["lang"],
-        version_label="v0.2.0 (Copie de validation)" if is_fr else "v0.2.0 (Validation Copy)",
-        date_label="19 décembre 2026" if is_fr else "December 19, 2026",
+        version_label="v0.3.0 (Copie de validation)" if is_fr else "v0.3.0 (Validation Copy)",
+        date_label="22 décembre 2026" if is_fr else "December 22, 2026",
         lang_label="Langue" if is_fr else "Language",
         scope_label="Périmètre produit" if is_fr else "Product Scope",
         scope_val="Solution Compatible pré-émission (Hors PA)" if is_fr else "Pre-Flight Solution Compatible (Non-PA)",
         toc_label="Sommaire" if is_fr else "Contents",
         repo_label="Dépôt : facture-preflight" if is_fr else "Repository: facture-preflight",
         confidential_label="Document de projet — Diffusion interne" if is_fr else "Project Brief — Internal Distribution",
-        footer_copy="TiersCheck — Copie de validation v0.2.0" if is_fr else "TiersCheck — Validation Copy v0.2.0",
+        footer_copy="TiersCheck — Copie de validation v0.3.0" if is_fr else "TiersCheck — Validation Copy v0.3.0",
         md_json=json.dumps(md_text),
     )
 

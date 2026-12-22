@@ -1,5 +1,7 @@
 # TiersCheck — Project Overview
 
+**Version:** 1.2 · **Date:** December 22, 2026
+
 ## 1. Executive Summary
 
 **TiersCheck** is an upstream readiness, client-data hygiene, and pre-emission compliance audit platform built for France's mandatory 2026–2027 electronic invoicing reform (*facturation électronique*).
@@ -44,26 +46,31 @@ TiersCheck bridges this gap ahead of the legal deadline. It enables business own
    Ingests CSV and Excel client files, automatically repairs spreadsheet formatting errors (scientific notation, stripped leading zeros, stray characters), validates French company identifiers (SIREN/SIRET) and VAT keys, verifies active status against official French public records, flags closed businesses, computes missing French VAT numbers offline, and recovers missing identifiers via company name and postal code matching.
 2. **National Directory Readiness Bridge (Chorus Pro):**
    Packages verified, deduplicated 9-digit SIRENs into compliant `.txt` batches for manual upload to the national *Annuaire PPF* on Chorus Pro, and merges the returned addressing statuses back into the client spreadsheet.
-3. **Invoice Template Compliance Audit:**
+3. **Local Accounting / PA Export Presets:**
+   Reshapes cleaned client directories locally into ready-to-import CSV/XLSX templates for **Pennylane**, **Tiime**, and **Sage / Cegid** (preserving leading zeros as text and neutralizing spreadsheet formulas)—strictly local file formatting with zero connection or transmission to any *Plateforme Agréée*.
+4. **Invoice Template Compliance Audit:**
    Extracts structured data from any sample PDF invoice (native or scanned) and evaluates it against both the **four new 2027 mandatory mentions** and classic French B2B invoicing rules, delivering a clear **Green / Amber / Red** scorecard with actionable remediation guidance in French.
-4. **Factur-X Generation & Verification:**
+5. **Factur-X Generation & Verification:**
    Generates a compliant sample Factur-X 1.10 electronic invoice or validates an existing Factur-X file, translating technical validation errors into clear, non-technical French.
 
 ---
 
 ## 5. Target Users & Operating Model
 
-### Small & Medium-Sized Businesses (TPE / PME)
+> [!IMPORTANT]
+> **Cabinet-First Commercial Positioning:** Accounting firms (**Cabinet Pack — €299 excl. VAT**) are TiersCheck's **primary commercial target**. The **Free TPE** tier (`<= 100` clients) serves as the acquisition funnel, and **Pass PME (€49 excl. VAT)** is the flat-rate self-serve SME tier. Pricing is always flat-rate—never billed per row, with no recurring subscription.
+
+### Accounting Firms (*Cabinets d'Expertise Comptable*) — Primary Commercial Target
+*Managing 50 to 500 SME/TPE client portfolios ahead of September 2027.*
+- **Cabinet Pack:** One-time pass (**€299 excl. VAT**, valid through October 31, 2027) providing isolated folders for each client.
+- **Industrialized Preparation:** Clean dirty Excel/CSV directories in bulk, generate Chorus Pro *Annuaire* batches, export accounting-software presets (`Pennylane`, `Tiime`, `Sage / Cegid`), and audit client invoice templates across the entire portfolio.
+- **White-Label Reporting:** Export professional PDF audit reports branded with the accounting firm's own logo and contact details for direct delivery to clients.
+
+### Small & Medium-Sized Businesses (TPE / PME) — Acquisition Funnel & Self-Serve
 *1 to 50 employees, currently invoicing with Word, Excel, or legacy software.*
 - **Frictionless Entry:** Upload a client spreadsheet or sample PDF invoice with no account creation required, or test immediately with zero data exposure using the built-in synthetic sample file, interactive preview, and example PDF audit.
-- **Free TPE Tier (up to 100 clients):** Full local checks, full DINUM/SIRENE enrichment, CSV/Excel export, and Chorus Pro `.txt` batches for files up to **100 client rows**, plus **1 complete PDF invoice audit** and Factur-X 1.10 tools — no account required.
-- **Pass PME (€49 excl. VAT, one-time through Oct 31, 2027):** Unlimited client files (up to 25 MB, re-uploads included), unlimited Chorus Pro Annuaire exports, and **10 PDF invoice audits** for one company (no recurring subscription).
-
-### Accounting Firms (*Cabinets d'Expertise Comptable*)
-*Managing 30 to 300 SME/TPE client portfolios ahead of September 2027.*
-- **Cabinet Pack:** Subscribe once (**€299 excl. VAT**, valid through October 31, 2027) to manage isolated folders for each client.
-- **Industrialized Preparation:** Clean client directories in bulk, prepare national directory checks, and audit client invoice templates across the entire portfolio.
-- **White-Label Reporting:** Export professional PDF audit reports branded with the accounting firm's own logo and contact details for direct delivery to clients.
+- **Free TPE Tier (up to 100 clients):** Full local checks, full DINUM/SIRENE enrichment, CSV/Excel export, local presets, and Chorus Pro `.txt` batches for files up to **100 client rows**, plus **1 complete PDF invoice audit** and Factur-X 1.10 tools — no account required.
+- **Pass PME (€49 excl. VAT, one-time through Oct 31, 2027):** Unlimited client files (up to 25 MB / 50,000 rows, re-uploads included), unlimited Chorus Pro Annuaire exports, and **10 PDF invoice audits** for one company (no recurring subscription).
 
 ---
 

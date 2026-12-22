@@ -1,7 +1,7 @@
 # Software Requirements Specification (SRS) — TiersCheck
 
-**Version:** 1.1  
-**Date:** December 19, 2026  
+**Version:** 1.2  
+**Date:** December 22, 2026  
 **Standard:** ISO/IEC/IEEE 29148 + SMART  
 **Upstream Reference:** [01-cahier-des-charges.md](01-cahier-des-charges.md) (`SYS-*`)
 
@@ -20,7 +20,7 @@ This Software Requirements Specification (SRS) derives atomic, testable, SMART s
 - **Sanction (Loi de finances pour 2026):** **€50 per non-compliant invoice**, capped at **€15,000 per calendar year**.
 
 ### Traceability & Milestone Convention
-- **ID Format:** `SWE-<MODULE>-<NNN>` where `<MODULE>` ∈ `{CLN, ANN, AUD, FTX, WRK, NFR, SEC}`.
+- **ID Format:** `SWE-<MODULE>-<NNN>` where `<MODULE>` ∈ `{CLN, ANN, EXP, AUD, FTX, WRK, NFR, SEC}`.
 - **Parent Link:** Every `SWE-*` card explicitly declares `Parent SYS-ID(s)` from Doc 1.
 - **Milestones:** `v1.0-RD` (personal R&D, Dec 2026 – May 2027, €0–€15/mo) and `v1.0-Launch` (commercial launch, June 2027).
 
@@ -45,11 +45,12 @@ This Software Requirements Specification (SRS) derives atomic, testable, SMART s
 - **ID**: `SWE-CLN-001`
 - **Parent SYS-ID(s)**: `SYS-FUNC-001`
 - **Priority**: `MUST`
-- **Statement**: The CSV/Excel Ingestion Engine shall accept `.csv`, `.xlsx`, and `.xls` files up to `25 MB`, auto-detect character encoding (`UTF-8-BOM`, `UTF-8`, `CP1252`, `ISO-8859-1`) and delimiter (`,`, `;`, `\t`, `|`), and map identification columns (`SIREN`, `SIRET`, `TVA`, `raison_sociale`, `adresse`, `code_postal`) within `<= 3 s` for `10,000` rows (`v1.0-RD`).
+- **Statement**: The CSV/Excel Ingestion Engine shall accept `.csv`, `.xlsx`, and `.xls` files up to `25 MB` and `50,000` rows, auto-detect character encoding (`UTF-8-BOM`, `UTF-8`, `CP1252`, `ISO-8859-1`) and delimiter (`,`, `;`, `\t`, `|`), and map identification columns (`SIREN`, `SIRET`, `TVA`, `raison_sociale`, `adresse`, `code_postal`) within `<= 3 s` for `10,000` rows (`v1.0-RD`).
 - **Verification Method**: `Unit Test`
 - **Acceptance Criteria (Given / When / Then)**:
   - *Given* a `CP1252` semicolon-delimited CSV with French accents (`é, à, ç`), *When* ingested, *Then* all rows decode without `UnicodeDecodeError` or replacement characters (``).
-  - *Given* a file exceeding `25 MB` or with a `.pdf` extension, *When* uploaded to the CSV endpoint, *Then* the API rejects it with HTTP `400` and a French error message.
+  - *Given* a file exceeding `25 MB` or with a `.pdf` extension, *When* uploaded to the CSV endpoint, *Then* the API rejects it with HTTP `400` (or `413` on streaming body cap) and a French error message.
+  - *Given* a CSV or Excel file containing more than `50,000` data rows, *When* ingested, *Then* the API rejects it with HTTP `413` and a French error message.
 
 - **ID**: `SWE-CLN-002`
 - **Parent SYS-ID(s)**: `SYS-FUNC-002`
@@ -117,11 +118,11 @@ This Software Requirements Specification (SRS) derives atomic, testable, SMART s
 - **ID**: `SWE-EXP-001`
 - **Parent SYS-ID(s)**: `SYS-FUNC-015`
 - **Priority**: `SHOULD`
-- **Statement**: `GET /api/v1/jobs/{job_id}/export` shall accept an optional `preset` query parameter (`standard` default, `pennylane`, `tiime`, `sage_cegid`) that reshapes the cleaned csv/xlsx columns locally, neutralizes spreadsheet-formula triggers, keeps SIREN/SIRET as text (leading zeros preserved) and never transmits data to any PA or third party.
+- **Statement**: The Export Preset Formatter on `GET /api/v1/jobs/{job_id}/export` shall accept an optional `preset` query parameter (`standard` default, `pennylane`, `tiime`, `sage_cegid`) for `csv` and `xlsx` exports, reshaping cleaned columns locally within `<= 2 s` for `10,000` rows using `;` delimiters (`UTF-8` for `pennylane`/`tiime`, `UTF-8-BOM` with `QUOTE_ALL` for `sage_cegid`), neutralizing spreadsheet-formula triggers, storing identifier columns as Excel text (`@`) to preserve leading zeros, and never transmitting data to any PA or third party (`v1.0-RD`).
 - **Verification Method**: `Unit Test`
 - **Acceptance Criteria (Given / When / Then)**:
-  - *Given* a cleaned job, *When* `preset=sage_cegid` CSV is requested, *Then* the file is UTF-8 BOM, `;`-delimited with Raison sociale, SIREN, SIRET, TVA intracommunautaire, Code postal, Ville and Statut PA columns.
-  - *Given* a SIREN `012345678` or a name starting with `=`, *When* exported with any preset, *Then* the leading zero is kept and the formula is neutralized.
+  - *Given* a cleaned job, *When* `preset=sage_cegid` CSV is requested, *Then* the file is UTF-8 BOM, `;`-delimited with quoted fields and columns `Raison sociale`, `SIREN`, `SIRET`, `TVA intracommunautaire`, `Code postal`, `Ville`, and `Statut PA`.
+  - *Given* a SIREN `012345678` or a name starting with `=`, *When* exported with any preset in CSV or XLSX, *Then* the leading zero is preserved (text format `@` in XLSX) and the formula trigger is neutralized.
   - *Given* an unknown `preset`, *When* requested, *Then* the API returns HTTP `400` with a French message.
 
 - **ID**: `SWE-ANN-002`
@@ -285,7 +286,6 @@ This Software Requirements Specification (SRS) derives atomic, testable, SMART s
 | `SYS-FUNC-005` | `MUST` | `SWE-CLN-005` | Unit Test | `v1.0-RD` |
 | `SYS-FUNC-006` | `MUST` | `SWE-ANN-001` | Unit Test | `v1.0-RD` |
 | `SYS-FUNC-007` | `MUST` | `SWE-ANN-002` | Integration Test | `v1.0-RD` |
-| `SYS-FUNC-015` | `SHOULD` | `SWE-EXP-001` | Unit Test | `v1.0-RD` |
 | `SYS-FUNC-008` | `MUST` | `SWE-AUD-001` | Integration Test | `v1.0-RD` |
 | `SYS-FUNC-009` | `MUST` | `SWE-AUD-002` | Unit Test | `v1.0-RD` |
 | `SYS-FUNC-010` | `SHOULD` | `SWE-FTX-001` | Integration Test | `v1.0-RD` |
@@ -293,6 +293,7 @@ This Software Requirements Specification (SRS) derives atomic, testable, SMART s
 | `SYS-FUNC-012` | `MUST` | `SWE-WRK-001` | Integration Test | `v1.0-Launch` |
 | `SYS-FUNC-013` | `MUST` | `SWE-WRK-001` | Integration Test | `v1.0-Launch` |
 | `SYS-FUNC-014` | `SHOULD` | `SWE-WRK-002` | Integration Test | `v1.0-Launch` |
+| `SYS-FUNC-015` | `SHOULD` | `SWE-EXP-001` | Unit Test | `v1.0-RD` |
 | `SYS-REG-001` | `MUST` | `SWE-AUD-002` | Unit Test | `v1.0-RD` |
 | `SYS-REG-002` | `MUST` | `SWE-AUD-002` | Unit Test | `v1.0-RD` |
 | `SYS-REG-003` | `MUST` | `SWE-FTX-001`, `SWE-FTX-002` | Unit + Integration Test | `v1.0-RD` |
@@ -308,4 +309,4 @@ This Software Requirements Specification (SRS) derives atomic, testable, SMART s
 | `SYS-SEC-003` | `MUST` | `SWE-CLN-006` | Unit Test | `v1.0-RD` |
 | `SYS-SEC-004` | `MUST` | `SWE-SEC-001` | Integration Test | `v1.0-RD` |
 
-**Audit Check:** 28/28 `SYS-*` IDs (100% of `MUST` and `SHOULD` requirements) from Doc 1 are covered. Zero gaps, zero orphan `SWE-*` IDs.
+**Audit Check:** 29/29 `SYS-*` IDs (100% of `MUST` and `SHOULD` requirements) from Doc 1 are covered. Zero gaps, zero orphan `SWE-*` IDs.

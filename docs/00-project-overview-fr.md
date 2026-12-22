@@ -1,5 +1,7 @@
 # TiersCheck — Présentation du Projet
 
+**Version :** 1.2 · **Date :** 22 décembre 2026
+
 ## 1. Synthèse exécutive
 
 **TiersCheck** est une plateforme de préparation, de fiabilisation des référentiels clients et d'audit de conformité pré-émission conçue pour accompagner la réforme française de la facturation électronique (2026–2027).
@@ -44,26 +46,31 @@ TiersCheck intervient en amont de l'échéance légale. L'outil permet aux dirig
    Importe les fichiers clients CSV et Excel, répare automatiquement les corruptions tableur (notation scientifique, zéros initiaux perdus, caractères parasites), valide les identifiants français (SIREN/SIRET) et clés TVA, vérifie le statut d'activité auprès des données publiques officielles, signale les établissements fermés, calcule hors ligne les numéros de TVA manquants et retrouve les identifiants absents par rapprochement raison sociale / code postal.
 2. **Passerelle Annuaire PPF (Chorus Pro) :**
    Exporte les SIREN à 9 chiffres validés et dédupliqués en lots `.txt` conformes aux limites de Chorus Pro pour dépôt sur l'Annuaire national, puis réimporte et consolide les résultats d'adressage dans le fichier client d'origine.
-3. **Audit de conformité des modèles de factures :**
+3. **Exports préréglés pour logiciels comptables (hors PA) :**
+   Met en forme localement les fichiers clients nettoyés aux formats d'import CSV/XLSX préréglés pour **Pennylane**, **Tiime** et **Sage / Cegid** (zéros initiaux préservés au format texte et neutralisation des formules tableur) — simple mise en forme locale, sans aucune connexion ni transmission à une *Plateforme Agréée*.
+4. **Audit de conformité des modèles de factures :**
    Analyse tout spécimen de facture PDF (natif ou scanné) et le contrôle au regard des **quatre nouvelles mentions obligatoires 2027** et des règles B2B françaises en vigueur, avec une restitution claire (**Vert / Ambre / Rouge**) et des recommandations actionnables en français.
-4. **Génération et validation Factur-X :**
+5. **Génération et validation Factur-X :**
    Génère une facture de test conforme au format Factur-X 1.10 ou contrôle un fichier Factur-X existant en traduisant chaque anomalie technique en français clair.
 
 ---
 
 ## 5. Utilisateurs cibles et modèle d'usage
 
-### Dirigeants et DAF de TPE / PME
+> [!IMPORTANT]
+> **Positionnement commercial *cabinet-first* :** les **cabinets d'expertise comptable** (**Pack Cabinet — 299 € HT**) constituent la **cible commerciale principale** de TiersCheck. Le palier **Gratuit TPE** (`<= 100` clients) sert d'entonnoir d'acquisition et le **Pass PME (49 € HT)** répond aux besoins des PME en libre-service. La tarification est toujours forfaitaire — jamais facturée à la ligne et sans abonnement récurrent.
+
+### Cabinets d'Expertise Comptable — Cible commerciale principale
+*Gestionnaires de 50 à 500 dossiers TPE/PME avant l'échéance de septembre 2027.*
+- **Pack Cabinet :** Souscription unique (**299 € HT**, valable jusqu'au 31 octobre 2027) donnant accès à des dossiers clients isolés.
+- **Industrialisation :** Traitement en lot des fichiers clients dégradés, préparation des lots Annuaire Chorus Pro, exports préréglés (`Pennylane`, `Tiime`, `Sage / Cegid`) et audit des modèles de factures sur l'ensemble du portefeuille.
+- **Rapports en marque blanche :** Export de rapports d'audit PDF personnalisés au logo et aux coordonnées du cabinet pour remise directe aux dirigeants.
+
+### Dirigeants et DAF de TPE / PME — Entonnoir d'acquisition & libre-service
 *Entreprises de 1 à 50 salariés facturant sous Word, Excel ou logiciel ancien.*
 - **Accès sans friction :** Import d'un fichier clients ou d'un spécimen PDF sans création de compte préalable, ou test immédiat sans aucune exposition de données réelles grâce au fichier exemple intégré, à l'aperçu interactif et à l'exemple d'audit PDF.
-- **Gratuit TPE (jusqu'à 100 clients) :** Nettoyage complet, enrichissement SIRENE, export CSV/Excel et lots Annuaire Chorus Pro gratuits jusqu'à **100 clients**, plus **1 audit PDF complet** et les outils Factur-X 1.10 — sans compte.
-- **Pass PME (49 € HT, paiement unique jusqu'au 31/10/2027) :** **Fichiers clients illimités** (jusqu'à 25 Mo, ré-imports inclus), exports Annuaire PPF illimités et **10 audits de factures PDF** pour une entreprise (sans abonnement).
-
-### Cabinets d'Expertise Comptable
-*Gestionnaires de 30 à 300 dossiers TPE/PME avant l'échéance de septembre 2027.*
-- **Cabinet Pack :** Souscription unique (**299 € HT**, valable jusqu'au 31 octobre 2027) donnant accès à des dossiers clients isolés.
-- **Industrialisation :** Traitement en lot des fichiers clients, préparation des contrôles Annuaire et audit des modèles de factures sur l'ensemble du portefeuille.
-- **Rapports en marque blanche :** Export de rapports d'audit PDF personnalisés au logo et aux coordonnées du cabinet pour remise directe aux dirigeants.
+- **Gratuit TPE (jusqu'à 100 clients) :** Nettoyage complet, enrichissement SIRENE, export CSV/Excel, préréglages locaux et lots Annuaire Chorus Pro gratuits jusqu'à **100 clients**, plus **1 audit PDF complet** et les outils Factur-X 1.10 — sans compte.
+- **Pass PME (49 € HT, paiement unique jusqu'au 31/10/2027) :** **Fichiers clients illimités** (jusqu'à 25 Mo / 50 000 lignes, ré-imports inclus), exports Annuaire PPF illimités et **10 audits de factures PDF** pour une entreprise (sans abonnement).
 
 ---
 

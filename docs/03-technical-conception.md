@@ -1,7 +1,7 @@
 # Technical Conception Document (TCD) — TiersCheck
 
-**Version:** 1.1  
-**Date:** December 19, 2026  
+**Version:** 1.2  
+**Date:** December 22, 2026  
 **Upstream Reference:** [02-software-requirements.md](02-software-requirements.md) (`SWE-*`)
 
 ---
@@ -66,7 +66,7 @@ flowchart TB
 ## 3. Detailed Component Design
 
 ### 3.1 Module M1: CSV Cleaner & DINUM Engine (`SWE-CLN-001`..`006`)
-1. **Encoding & Delimiter Sanitizer**: Use `polars` for CSV/tabular processing and `fastexcel` (`calamine`) alongside `polars` for `.xls` + `.xlsx` workbook parsing (up to `25 MB`). Probe `UTF-8-BOM`, then `UTF-8`, fallback `CP1252` / `ISO-8859-1`. Sniff delimiter from `{',', ';', '\t', '|'}` over first 20 lines.
+1. **Encoding & Delimiter Sanitizer**: Use `polars` for CSV/tabular processing and `fastexcel` (`calamine`) alongside `polars` for `.xls` + `.xlsx` workbook parsing (bounded read up to `MAX_UPLOAD_BYTES = 25 MB`, HTTP `413` on overflow, and hard row cap `MAX_CSV_ROWS = 50,000` via `TooManyRowsError`, HTTP `413`). Probe `UTF-8-BOM`, then `UTF-8`, fallback `CP1252` / `ISO-8859-1`. Sniff delimiter from `{',', ';', '\t', '|'}` over first 20 lines.
 2. **Scientific Notation & Padding**: Match `^\d+[.,]\d+[eE]\+\d+$` → parse `Decimal` → format integer string → zero-pad SIREN to 9, SIRET to 14; flag `APPROXIMATE_SIRET`. Because Excel-truncated cells lose trailing digits, `APPROXIMATE_SIRET` rows MUST NOT be queried by SIREN/SIRET directly; route them to Step 5 (Fuzzy Matching, `SWE-CLN-005`) using company name + postal code, retaining the surviving significant digit prefix as a tie-breaker.
 3. **Checksums**:
    - **Luhn**: Standard mod-10 on 9-digit SIREN / 14-digit SIRET.
@@ -121,9 +121,15 @@ sequenceDiagram
     end
 ```
 
-### 3.2 Module M2: PPF Annuaire Batch Bridge (`SWE-ANN-001`..`002`)
+### 3.2 Module M2: PPF Annuaire Batch Bridge & Export Presets (`SWE-ANN-001`..`002`, `SWE-EXP-001`)
 - **Dual-Cap Chunker (`<= 5,000` lines & `<= 900 KB`)**: Deduplicate valid 9-digit SIRENs, write UTF-8 lines (`\n`), and split into `annuaire_part_N.txt` whenever `line_count == 5000` OR `current_bytes + len(line) > 900 * 1024` (`< 1 MB` Chorus Pro ceiling).
 - **Chorus Pro Result Joiner**: Parse Chorus Pro CSV/TXT, index by 9-digit `siren`, left-join `pa_status` and `pa_routing_id` onto `clean_rows`.
+- **Local Accounting / PA Export Presets (`backend/app/modules/cleaner/presets.py`, `SWE-EXP-001`)**: Optional `preset` query parameter on `GET /api/v1/jobs/{id}/export` (`format=csv|xlsx`) reshaping cleaned rows **locally only** (zero connection or transmission to any PA or third party):
+  - `standard` (default): canonical TiersCheck output.
+  - `pennylane`: `;`-delimited UTF-8; headers `Dénomination`, `Numéro de compte`, `SIRET`, `Numéro de TVA intracommunautaire`, `Adresse`, `Code postal`, `Ville`, `Pays`.
+  - `tiime`: `;`-delimited UTF-8; headers `Nom`, `SIREN`, `SIRET`, `N° TVA intracommunautaire`, `Adresse`, `Code postal`, `Ville`, `Pays` (check against Tiime's official downloadable template before import).
+  - `sage_cegid`: `;`-delimited **UTF-8-BOM** with `QUOTE_ALL`; headers `Raison sociale`, `SIREN`, `SIRET`, `TVA intracommunautaire`, `Code postal`, `Ville`, `Statut PA`.
+  - **Safety guarantees**: every cell passes through `_neutralize_formula`; in `.xlsx` exports, identifier columns (`SIREN`, `SIRET`, `Code postal`) are explicitly formatted as Excel text (`@`, `data_type = "s"`) to preserve leading zeros. Unknown `preset` values return HTTP `400` in French.
 
 ```mermaid
 sequenceDiagram
@@ -375,7 +381,7 @@ Layer 2 deletes any object orphaned by a Layer 1 failure (crash, DB rollback). C
 | `POST` | `/api/v1/jobs/csv` | Cookie / JWT | Multipart `.csv/.xlsx/.xls` (`<= 25 MB`) → `{"job_id": "uuid"}` | `202`, `400`, `413`, `429` |
 | `GET` | `/api/v1/jobs/{id}/events` | Cookie / JWT | SSE `{"progress": 45, "processed_rows": 450, "total_rows": 1000, "status": "RUNNING", "eta_seconds": 12}` | `200`, `404`, `410` |
 | `GET` | `/api/v1/jobs/{id}/preview` | Cookie / JWT | `{"status": "PARTIAL_FREE", "rows": [...], "total_rows": 500, "summary_stats": {...}, "is_unlocked": false}` | `200`, `404`, `410` |
-| `GET` | `/api/v1/jobs/{id}/export` | Cookie / JWT | Full CSV/Excel or M2 `.txt` ZIP (`format=csv\|xlsx\|annuaire_txt`) | `200`, `402`, `404`, `410` |
+| `GET` | `/api/v1/jobs/{id}/export` | Cookie / JWT | Full CSV/Excel or M2 `.txt` ZIP (`format=csv\|xlsx\|annuaire_txt`, `preset=standard\|pennylane\|tiime\|sage_cegid`) | `200`, `400`, `402`, `404`, `410`, `422` |
 | `POST` | `/api/v1/jobs/{id}/annuaire-import` | Cookie / JWT | Multipart Chorus Pro CSV → `{"matched": 420}` | `200`, `400`, `402`, `404` |
 | `DELETE` | `/api/v1/jobs/{id}` | Cookie / JWT | Immediate 1-click GDPR purge of S3 objects + DB rows | `204`, `404` |
 | `POST` | `/api/v1/jobs/pdf-audit` | Cookie / JWT | Multipart `.pdf` (`<= 10 MB`, `<= 20` pages) → `{"job_id": "uuid"}` | `202`, `400`, `402`, `429` |
@@ -443,6 +449,7 @@ stateDiagram-v2
 | `SWE-CLN-006` | `cleaner` (M1) | `clean_rows`, `sirene_cache` | `GET /api/v1/jobs/{id}/preview` | Unit |
 | `SWE-ANN-001` | `cleaner` (M2) | `clean_rows` | `GET /api/v1/jobs/{id}/export` | Unit |
 | `SWE-ANN-002` | `cleaner` (M2) | `clean_rows` | `POST /api/v1/jobs/{id}/annuaire-import` | Integration |
+| `SWE-EXP-001` | `cleaner/presets` (M2) | `clean_rows` | `GET /api/v1/jobs/{id}/export` | Unit |
 | `SWE-AUD-001` | `auditor` (M3) | `jobs`, `audit_reports` | `POST /api/v1/jobs/pdf-audit` | Integration |
 | `SWE-AUD-002` | `auditor` (M3) | `audit_reports` | `GET /api/v1/jobs/{id}/audit`, `GET /api/v1/jobs/{id}/audit/report` | Unit |
 | `SWE-FTX-001` | `facturx` (M4) | `jobs` | `POST /api/v1/facturx/generate` | Integration |
@@ -463,5 +470,7 @@ stateDiagram-v2
 - **Rate limiting** (in-memory sliding window per API process, client IP = right-most `X-Forwarded-For` set by Caddy): magic-link 5 / 15 min per IP and 3 / 15 min per e-mail; PDF audit 3 / h per IP (non-paid); free/anonymous CSV upload 5 / 24 h per IP; paid CSV upload and `/facturx/*` 20 / 15 min per IP; HTTP `429` + `Retry-After`. Disable with `RATE_LIMIT_ENABLED=false` (tests only).
 - **PDF audit quotas**: `1` live audit for anonymous/FREE workspaces (serialized by a row lock on `workspaces` or `pg_advisory_xact_lock` on the anonymous token), `10` live audits for active `PME` workspaces (`402` on 11th), unlimited for active `CABINET` workspaces.
 - **Billing**: `PME_PASS` (€49 excl. VAT) and `CABINET_PASS` (€299 excl. VAT) both require magic-link auth; checkout is rejected with `409` when an optional `job_id` has < 2 h left, when a workspace already has an active `PME`/`CABINET` pass (`PME_PASS`), or when a `CABINET` pass is already active (`CABINET_PASS`); active `PME` workspaces may upgrade to `CABINET`. Webhook handles `checkout.session.completed` (paid) and `checkout.session.async_payment_succeeded`; an expired/missing job at payment time is marked `FAILED` and a `CRITICAL` `EXPIRED_AT_PAYMENT` log is emitted for refund follow-up; if enqueueing fails the `stripe_events` row is deleted and HTTP `500` is returned so Stripe retries. Pass expiry is `max(CABINET_PASS_EXPIRY, now + 30 d)`; checkout is closed (`503`) once the configured end date is < 30 days away.
-- **Worker**: CSV and PDF jobs are deferred with a per-job Procrastinate `lock` (no overlapping runs). `DINUM_UNAVAILABLE` rows keep `dinum_enriched = false`. Jobs with `<= 100` rows auto-unlock and complete immediately. Before writing `PARTIAL_FREE` on `> 100`-row jobs, the job is re-read `FOR UPDATE`; if it became unlocked meanwhile, the same run continues with rows `100..N`. A periodic `recover_stale_jobs` task (every 10 min) re-enqueues (max 2 attempts) or fails jobs `RUNNING` for > 30 min (`updated_at` heartbeat).
+- **Worker**: CSV and PDF jobs are deferred with a per-job Procrastinate `lock` (no overlapping runs) via a **shared Procrastinate async connection pool** (`with_procrastinate_app`). `DINUM_UNAVAILABLE` rows keep `dinum_enriched = false`. Jobs with `<= 100` rows auto-unlock and complete immediately. Before writing `PARTIAL_FREE` on `> 100`-row jobs, the job is re-read `FOR UPDATE`; if it became unlocked meanwhile, the same run continues with rows `100..N`. A periodic `recover_stale_jobs` task (every 10 min) re-enqueues (max 2 attempts) or fails jobs `RUNNING` for > 30 min (`updated_at` heartbeat).
+- **Upload & Row Caps**: Uploads use bounded streaming reads capped at `MAX_UPLOAD_BYTES` (`25 MB`) and CSV/Excel parsing enforces `MAX_CSV_ROWS` (`50,000` rows, `TooManyRowsError` → HTTP `413`).
+- **Frontend Packaging & SEO Hub**: The Next.js production Docker image copies `public/` static assets (including `/samples/clients_exemple.csv`). App Router includes `sitemap.ts`, `robots.ts`, and 4 high-intent French SEO landing pages (`/nettoyer-fichier-clients-siren`, `/annuaire-ppf-chorus-pro`, `/audit-mentions-obligatoires-facture-2027`, `/validateur-factur-x-gratuit`).
 - **SSE**: `/jobs/{id}/events` never holds a pooled DB session across the stream; each poll tick uses its own short-lived session.

@@ -1,7 +1,7 @@
 # Dossier de Conformité RGPD & Pré-Lancement Légal — TiersCheck
 
-**Version :** 1.0  
-**Date :** 19 décembre 2026  
+**Version :** 1.1  
+**Date :** 22 décembre 2026  
 **Objet :** Registre des activités de traitement (Art. 30 RGPD), suivi des sous-traitants, procédure de notification de violation (Art. 33–34) et liste de contrôle LCEN avant mise en ligne commerciale.
 
 ---
@@ -10,7 +10,7 @@
 
 | Traitement | Finalité | Base légale | Données traitées | Durée de conservation |
 | :--- | :--- | :--- | :--- | :--- |
-| **1. Nettoyage fichiers clients (M1/M2)** | Assainissement CSV/Excel, vérification SIRENE et préparation lots Annuaire PPF | Exécution du service (Art. 6.1.b) | Raison sociale, SIREN/SIRET, TVA, adresse professionnelle | **24 heures maximum** (purge auto double couche + suppression 1 clic) |
+| **1. Nettoyage fichiers clients (M1/M2)** | Assainissement CSV/Excel, vérification SIRENE, préparation lots Annuaire PPF et **exports préréglés locaux (`Pennylane`, `Tiime`, `Sage/Cegid` — zéro transfert vers une PA ou un tiers)** | Exécution du service (Art. 6.1.b) | Raison sociale, SIREN/SIRET, TVA, adresse professionnelle | **24 heures maximum** (purge auto double couche + suppression 1 clic) |
 | **2. Audit de factures PDF (M3/M4)** | Contrôle des mentions obligatoires 2027 et validation Factur-X 1.10 | Exécution du service (Art. 6.1.b) | Contenu du spécimen PDF (texte/image) | **24 heures maximum** (zéro rétention Vertex AI EU) |
 | **3. Espace Cabinet & Marque blanche (M5)** | Authentification par lien magique, dossiers isolés, logo cabinet | Exécution du service (Art. 6.1.b) | E-mail professionnel, nom du cabinet, logo PNG/JPEG | Durée de validité du Pack Cabinet (jusqu'au 31/10/2027) ou suppression sur demande |
 | **4. Facturation B2B (Stripe)** | Souscription Pass PME (49 € HT) et Pack Cabinet (299 € HT), gestion TVA | Obligation légale comptable (Art. 6.1.c) | Identité de facturation, TVA, justificatifs Stripe | **10 ans** (obligations comptables françaises, hébergé chez Stripe) |
@@ -38,7 +38,22 @@
 
 ---
 
-## 4. Liste de Contrôle Légale (LCEN) Avant Lancement Commercial
+## 4. Exercice des Droits RGPD (Art. 15–22)
+
+Conformément au RGPD, les utilisateurs (dirigeants TPE/PME et collaborateurs de cabinets) disposent des droits d'accès, de rectification, d'effacement, de limitation, d'opposition et de portabilité sur leurs données personnelles :
+- **Effacement immédiat en 1 clic** : suppression définitive des fichiers clients, lignes analysées et rapports PDF via `DELETE /api/v1/jobs/{id}` (purge S3 + base de données immédiate, sinon purge automatique à 24 h).
+- **Contact & délai** : toute demande relative aux comptes Espace Cabinet ou à la marque blanche peut être adressée à `contact@tierscheck.fr` ; délai de réponse maximal de **1 mois**.
+- **Réclamation** : droit d'introduire une réclamation auprès de la **CNIL** (`cnil.fr`).
+
+---
+
+## 5. Cookies & Traceurs (Directive ePrivacy / CNIL)
+
+TiersCheck utilise **exclusivement des cookies techniques strictement nécessaires** au fonctionnement du service (session anonyme signée `anon_session_token` et authentification Espace Cabinet `HttpOnly; Secure; SameSite=Lax`). Aucun cookie publicitaire, traceur de profilage ou outil d'analyse tiers n'est déposé ; ces cookies sont **exemptés de recueil de consentement** selon les recommandations de la CNIL.
+
+---
+
+## 6. Liste de Contrôle Légale (LCEN) Avant Lancement Commercial
 
 Avant l'ouverture publique en **juin 2027**, compléter obligatoirement les champs `[À COMPLÉTER AVANT MISE EN LIGNE]` dans `frontend/src/app/mentions-legales/page.tsx` :
 - [ ] Raison sociale et forme juridique de l'éditeur.

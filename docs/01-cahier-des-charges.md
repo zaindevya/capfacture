@@ -9,9 +9,9 @@
 | Attribut | Valeur |
 | :--- | :--- |
 | **Nom de travail du produit** | **TiersCheck** (dépôt : `facture-preflight`) |
-| **Version du document** | 1.1 |
-| **Date** | 19 décembre 2026 |
-| **Statut** | *Référentiel v0.2.0 — Modules M1–M5 & durcissement implémentés* |
+| **Version du document** | 1.2 |
+| **Date** | 22 décembre 2026 |
+| **Statut** | *Référentiel v0.3.0 — Modules M1–M5, exports préréglés & durcissement implémentés* |
 | **Auteur** | Zain |
 | **Périmètre** | *Solution Compatible* de préparation, nettoyage et audit pré-émission (v1) |
 | **Calendrier** | R&D personnelle (décembre 2026 – mai 2027, 0 € de revenu) ; Lancement commercial : **juin 2027** (T-90 jours) |
@@ -112,8 +112,8 @@ Sont explicitement exclus de la version 1 :
 | `SYS-FUNC-011` | `SHOULD` | A, B | **M4 — Validation Factur-X & traduction française :** Le système doit valider un fichier Factur-X existant (conteneur, schéma XSD et règles métier françaises) et traduire chaque erreur technique en français clair. | Permet aux utilisateurs de vérifier leurs propres exports sans lire de XML. |
 | `SYS-FUNC-012` | `MUST` | A | **M5 — Gratuit TPE sans compte & démo sans exposition :** Le système doit offrir le nettoyage complet et l'export (CSV/Excel & Chorus Pro) gratuitement sans création de compte jusqu'à **100 clients** par fichier (au-delà, aperçu des 100 premières lignes enrichies), **1 audit de spécimen PDF**, ainsi que des parcours de démonstration sur données fictives (fichier exemple et exemple d'audit PDF). | Réduit la friction d'acquisition (« Cheval de Troie ») pour les TPE/commerces locaux et rassure avant tout import réel. |
 | `SYS-FUNC-013` | `MUST` | A | **M5 — Pass PME (paiement unique espace entreprise) :** Le système doit proposer un **Pass PME** (**49 € HT**, paiement unique valable jusqu'au 31 octobre 2027 pour une entreprise) débloquant les fichiers clients illimités (ré-imports inclus), l'export Annuaire PPF illimité et **10 audits de factures PDF**. | Monétise la conformité 2027 des PME sans abonnement récurrent ni facturation punitive au fichier. |
-| `SYS-FUNC-015` | `SHOULD` | B, A | **M2 — Exports préréglés (hors PA) :** Le système doit proposer, en option sur l'export CSV/XLSX, des préréglages de colonnes `pennylane`, `tiime` et `sage_cegid` (plan tiers : séparateur `;`, SIREN/SIRET en texte, TVA intra, raison sociale, code postal, ville, statut PA), l'export `standard` restant le défaut. Mise en forme **locale uniquement** : aucune connexion ni transmission à une PA ou à un tiers. Les en-têtes Tiime/Sage/Cegid doivent être confrontés au modèle d'import officiel du logiciel avant usage. | Répond à « ma PA gère déjà la facturation » : nous nettoyons le fichier sale *avant* import, quel que soit l'outil du client, à prix fixe. |
 | `SYS-FUNC-014` | `SHOULD` | B | **M5 — Espace Cabinet & Marque blanche :** Le système doit permettre aux cabinets titulaires d'un **Cabinet Pack** (**299 € HT**, valable jusqu'au 31 octobre 2027) de gérer des dossiers clients isolés et d'exporter des rapports d'audit PDF en marque blanche (logo et nom du cabinet). | Permet aux cabinets d'industrialiser et de valoriser leur mission de conseil. |
+| `SYS-FUNC-015` | `SHOULD` | B, A | **M2 — Exports préréglés (hors PA) :** Le système doit proposer, en option sur l'export CSV/XLSX, des préréglages de colonnes `pennylane`, `tiime` et `sage_cegid` (plan tiers : séparateur `;`, SIREN/SIRET en texte, TVA intra, raison sociale, code postal, ville, statut PA), l'export `standard` restant le défaut. Mise en forme **locale uniquement** : aucune connexion ni transmission à une PA ou à un tiers. Les en-têtes Tiime/Sage/Cegid doivent être confrontés au modèle d'import officiel du logiciel avant usage. | Répond à « ma PA gère déjà la facturation » : nous nettoyons le fichier sale *avant* import, quel que soit l'outil du client, à prix fixe. |
 
 ### 5.2 Exigences Réglementaires & Conformité (`SYS-REG-*`)
 
